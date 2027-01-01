@@ -239,6 +239,7 @@ const Synth = (() => {
     deny: () => { const o = mk(.16); thump(o, 0, 190, 150, .05, .03, 1, 2.5); thump(o, .07, 150, 120, .05, .03, 1, 2.5); return fin(o, .34, 1.2); },
     tab: () => { const o = mk(.05); grain(o, 0, 1900, .004, 1); thump(o, 0, 520, 380, .01, .006, .5); return fin(o, .26, 1); },
     found: () => { const o = mk(1.9); [[0, 784], [.1, 784], [.2, 784], [.3, 1046.5], [.48, 932.3], [.64, 1046.5], [.64, 1318.5], [.64, 1568]].forEach(([t, f]) => modal(o, t, [[f, t > .6 ? .4 : .1, .6], [f * 2.003, t > .6 ? .25 : .07, .4], [f * 3, .08, .25], [f * 6.2, .02, .12]], .5)); return fin(o, .55, 1.3); },
+    sizzle: () => { const o = mk(.34); noise(o, 0, .32, { a: .02, d: .11, type: 'hp', f0: 5200, q: .8, amp: .55, am: .7, amHz: 47 }); for (let i = 0; i < 26; i++) grain(o, rnd() * .26, X(2600, 8200), X(.0008, .003), .9 * R(.3, 1)); return fin(o, .3, 1.2); },
     fever: () => { const o = mk(1.5); noise(o, 0, .5, { a: .4, d: .05, f0: 500, f1: 8000, glide: .3, q: 1.5, amp: .6 }); [523.3, 659.3, 784, 1046.5, 1318.5, 1568].forEach((f, i) => modal(o, i * .07, [[f, .12, .5], [f * 2, .1, .35], [f * 3, .05, .2]], .5)); [523.3, 784, 1046.5, 1318.5].forEach(f => modal(o, .46, [[f, .4, .5], [f * 2, .22, .35]], .5)); thump(o, .46, 150, 42, .05, .2, 1.6, 2); click(o, .46, 1, 6000); return fin(o, .75, 1.6); },
     boss: () => { const o = mk(1.3); [0, .22, .44].forEach((t, i) => { thump(o, t, 130, 40, .03, .16, 1.3 + i * .3, 2); noise(o, t, .2, { d: .03, type: 'lp', f0: 2400, f1: 200, q: .7, amp: .8 }); }); return fin(o, .8, 1.8); },
     melt: () => { const o = mk(1.9); noise(o, 0, 1.8, { a: .5, d: .5, f0: 2600, f1: 240, glide: .5, q: 2.2, amp: .8, am: .5, amHz: 9 }); for (let i = 0; i < 46; i++) { const t = rnd() * 1.4; bubble(o, t, X(180, 900), X(.01, .03), .6 * R(.3, 1), 2.1); } [261.6, 392, 523.3, 659.3].forEach((f, i) => modal(o, .9 + i * .09, [[f, .4, .4], [f * 2, .2, .2]], .6)); return fin(o, .7, 1.4); }
@@ -271,9 +272,9 @@ const Synth = (() => {
   const MATS = ['wax', 'choco', 'sugar', 'ice', 'ceramic', 'rock'];
   // 만들 목록: 이름, 변주 수, 만드는 함수
   const jobs = [];
-  const VAR = { finger: 4, pyong: 4, paw: 4, meow: 3, bat: 4, katana: 3, cut: 3, pan: 4, fuse: 1, dynamite: 2, saw: 5, rev: 1, fall: 1, anvil: 3, bbgun: 6, zap: 1, thunder: 2, roar: 1, meteor: 2, squish: 5, pop: 2, boing: 3, poke: 4, whoosh: 3 };
+  const VAR = { finger: 4, pyong: 4, paw: 4, meow: 3, bat: 4, katana: 3, cut: 3, pan: 4, fuse: 1, dynamite: 2, saw: 5, rev: 1, fall: 1, anvil: 3, bbgun: 6, zap: 1, thunder: 2, roar: 1, meteor: 2, squish: 5, sizzle: 3, pop: 2, boing: 3, poke: 4, whoosh: 3 };
   const add = (name, n, fn) => { for (let v = 0; v < n; v++) jobs.push([name, v, () => fn(v)]); };
-  for (const k of ['finger', 'squish', 'poke', 'pop', 'crit', 'sub', 'land', 'boing', 'coin', 'tab', 'buy', 'deny', 'unlock', 'pyong', 'paw', 'meow', 'bat', 'whoosh', 'pan', 'katana', 'cut', 'found', 'fever', 'boss', 'fuse', 'dynamite', 'saw', 'rev', 'fall', 'anvil', 'bbgun', 'zap', 'thunder', 'roar', 'meteor', 'melt']) add(k, VAR[k] || 1, WPN[k] || ETC[k]);
+  for (const k of ['finger', 'squish', 'poke', 'pop', 'crit', 'sub', 'land', 'boing', 'coin', 'tab', 'buy', 'deny', 'unlock', 'pyong', 'paw', 'meow', 'bat', 'whoosh', 'pan', 'katana', 'cut', 'found', 'fever', 'boss', 'fuse', 'dynamite', 'saw', 'rev', 'sizzle', 'fall', 'anvil', 'bbgun', 'zap', 'thunder', 'roar', 'meteor', 'melt']) add(k, VAR[k] || 1, WPN[k] || ETC[k]);
   const matJobs = m => { const j = []; [5, 5, 3].forEach((n, lv) => { for (let v = 0; v < n; v++) j.push([m + lv, v, () => MAT[m](lv)]); }); for (let v = 0; v < 6; v++) j.push([m + 'T', v, () => { const o = mk(.2); TICK[m](o); return fin(o, .4, 1); }]); return j; };
   return { SR, jobs, matJobs, MATS, bgm, room };
 })();
@@ -304,7 +305,7 @@ const Sfx = (() => {
     bus = ctx.createGain(); wet = ctx.createGain(); wet.gain.value = .2; comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -13; comp.ratio.value = 4.5; comp.attack.value = .003; comp.release.value = .11; comp.knee.value = 8;
     const sh = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); } sh.curve = cv;
-    out = ctx.createGain(); bus.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
+    out = ctx.createGain(); out.gain.value = .93; bus.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
     music = ctx.createGain(); musicLp = ctx.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 5200; musicLp.connect(music); music.connect(ctx.destination);
     const conv = ctx.createConvolver(), r = Synth.room(ctx.sampleRate), ir = ctx.createBuffer(2, r[0].length, ctx.sampleRate); r.forEach((c, i) => ir.copyToChannel(c, i)); conv.buffer = ir; bus.connect(wet); wet.connect(conv); conv.connect(comp);
   }
