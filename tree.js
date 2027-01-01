@@ -14,7 +14,7 @@ const TreeView = (() => {
   const grow = {}, pop = {}, fx = [], rings = [];
 
   // ───────── 상태 ─────────
-  const lv = n => api.level(n.id), open = n => lv(n) > 0 || n.from.every(f => api.level(f) > 0) && (!n.req || api.level(n.req[0]) >= n.req[1]), skin = n => api.level('d' + n.w) >= 10 ? 'gold' : undefined, met = n => n.kind !== 'pal' || api.met(n.q);
+  const lv = n => api.level(n.id), open = n => lv(n) > 0 || n.from.every(f => api.level(f) > 0), skin = n => api.level('d' + n.w) >= 10 ? 'gold' : undefined, met = n => n.kind !== 'pal' || api.met(n.q);
   const near = n => !open(n) && n.from.some(f => open(NODE[f]) && met(NODE[f]));
   const shown = n => n.kind === 'melt' || n.kind === 'root' ? api.warm() || n.kind === 'melt' && api.level('w3') > 0 : true;
   const ready = n => shown(n) && open(n) && met(n) && n.kind !== 'melt' && lv(n) < n.max && api.cost(n) <= api.purse(n);
@@ -76,9 +76,7 @@ const TreeView = (() => {
   function drawNode(n, X, Y) {
     const x = Math.round(n.x * U + X), y = Math.round(n.y * U + Y), r = radOf(n), l = lv(n), fam = famOf(n), k = pop[n.id], on = l > 0 || n.kind === 'melt', can = ready(n);
     if (!open(n) && n.kind !== 'melt') { // 다음에 나올 열매의 그림자
-      const c = fruit('mute', n.kind === 'weapon' ? 15 : 9, 'dim', n.kind === 'weapon' ? '' : 'i_q'); g.globalAlpha = .62; g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); if (n.kind === 'weapon') { const w = Art.sprite(WEAPONS[n.w].id, 'ink'); g.drawImage(w, x - (w.width >> 1), y - (w.height >> 1)); } g.globalAlpha = 1;
-      if (n.req && api.level(n.from[0]) > 0) { const q = api.level(n.req[0]), bw = n.req[1] * 6 + 1; g.fillStyle = PAL.k; g.fillRect(x - (bw >> 1), y + 13, bw, 7); for (let i = 0; i < n.req[1]; i++) { g.fillStyle = i < q ? '#ffe05c' : '#6b4a4f'; g.fillRect(x - (bw >> 1) + 1 + i * 6, y + 14, 5, 5); } } // 앞 무기를 얼마나 단련했는지
-      return;
+      const c = fruit('mute', n.kind === 'weapon' ? 15 : 9, 'dim', n.kind === 'weapon' ? '' : 'i_q'); g.globalAlpha = .62; g.drawImage(c, x - (c.width >> 1), y - (c.height >> 1)); if (n.kind === 'weapon') { const w = Art.sprite(WEAPONS[n.w].id, 'ink'); g.drawImage(w, x - (w.width >> 1), y - (w.height >> 1)); } g.globalAlpha = 1; return;
     }
     const known = met(n), form = on ? l >= n.max && n.max > 1 ? 'max' : n.max === 1 && n.kind === 'trait' ? 'max' : 'open' : can ? 'wax' : 'dim', c = fruit(known ? fam : 'mute', r, known ? form : 'dim', known ? n.icon : 'i_q', known && n.kind === 'pal' && api.goldPal(n.q) ? 'gold' : n.swap);
     const hop = can && !calm && !on ? Math.max(0, Math.sin(T * 4 + n.x * 2)) * 2 | 0 : 0, z = k === undefined ? 1 : k < .07 ? 1.3 : k < .14 ? .9 : 1.08, w = c.width * z, h = c.height * z;
@@ -151,7 +149,7 @@ const TreeView = (() => {
   }
   return {
     init(el, a) { cv = el; g = cv.getContext('2d'); api = a; paintStrip(); zi = 9; steps = [2]; zi = 0; size(); cy = -1.1 * U; keep(); bind(); new ResizeObserver(size).observe(cv); },
-    ring(id) { const n = NODE[id]; grow[id] = 0; if (!calm) for (let i = 0; i < 3; i++) rings.push({ x: n.x * U, y: n.y * U, r: 10 + i * 7, t: -i * .08 }); wake = true; },
+    ring(id) { const n = NODE[id]; if (!calm) for (let i = 0; i < 3; i++) rings.push({ x: n.x * U, y: n.y * U, r: 10 + i * 7, t: -i * .08 }); wake = true; },
     draw, bought, select, ready, open, met, near, shown, get sel() { return sel; }, get whole() { return zi === 0 && steps.length > 1; },
     toggle() { if (zi === steps.length - 1) { const c = [cx, cy]; setZoom(0); [cx, cy] = c; keep(); } else select(sel, 2); }, touch() { wake = true; }, clear() { for (const k in grow) delete grow[k]; wake = true; }
   };

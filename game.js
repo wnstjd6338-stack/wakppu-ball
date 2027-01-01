@@ -323,8 +323,8 @@
     Sfx.play(first ? 'wax2' : 'wax0', { g: first ? .9 : .6, rate: 1 + Math.min(l, 12) * .03 }); Sfx.play('buy', { jit: 0, rate: 1 + Math.min(l, 10) * .035, g: .9 }); if (first) Sfx.play('pop', { g: .6, rate: 1.15, at: .05 }); if (full && n.max > 1) Sfx.play('unlock', { jit: 0, at: .08 }); buzz(first ? 24 : 10);
     if (n.kind === 'weapon') { Sfx.play('unlock', { jit: 0 }); equip(n.w); toast(`${n.name} 장만! 힘이 ${up}`, w0(n)); if (fever <= 0) gauge = 1; } // 새 무기는 첫 방부터 피버로 시작한다
     else if (n.kind === 'forge' && (l === FORGE_AT || l === 10)) {
-      const nx = NODE['w' + (n.w + 1)], open = l === FORGE_AT && nx && !L(nx.id); Sfx.play(l === 10 ? 'unlock' : 'found', { jit: 0 }); paintSlot(n.w); cardOf = ''; if (open) TreeView.ring(nx.id);
-      toast(l === 10 ? `황금 ${WEAPONS[n.w].name} 완성!` : `${WEAPONS[n.w].name} 각성!` + (open ? ` ${nx.name}${jong(nx.name) ? '이' : '가'} 열렸어요` : ''), w0(n), skin(n.w)); if (ball && !ball.free) { jolt(4); flashUp(PAL.y, .35); }
+      Sfx.play(l === 10 ? 'unlock' : 'found', { jit: 0 }); paintSlot(n.w); cardOf = ''; TreeView.ring('w' + n.w);
+      toast(`${l === 10 ? '황금 ' : ''}${WEAPONS[n.w].name} ${l === 10 ? '완성' : '각성'}! 피해 ×1.5`, w0(n), skin(n.w)); if (ball && !ball.free) { jolt(4); flashUp(PAL.y, .35); }
     } else if (n.kind === 'trait' && first) toast(`${WEAPONS[n.w].name} 특성 · ${n.name}`, n.icon); if (n.kind === 'pal' && first) syncPals();
     el.cbuy.classList.remove('yes'); void el.cbuy.offsetWidth; el.cbuy.classList.add('yes'); card(); refresh(); save(); return true;
   }
@@ -336,7 +336,7 @@
     if (cardOf !== key) { cardOf = key; const big = n.kind === 'weapon'; el.cic.replaceChildren(big ? Art.icon(WEAPONS[n.w].id, 1, open ? skin(n.w) : PAL.K) : Art.icon(open && known ? n.icon : 'i_q', n.kind === 'pal' && known ? 2 : open && known ? 3 : 3, n.kind === 'pal' && S.ng[n.q] ? 'gold' : n.swap)); el.ccur.replaceChildren(Art.icon(n.heat ? 'i_heat' : 'i_shard', 1)); }
     let name = n.name, lvl = '', stat = '', note = n.note, act = '', cost = '', can = false, off = false;
     if (n.kind === 'melt') { const h = Eco.heat(S.best); note = '나무가 처음부터 다시 자라요. 산 무기와 뿌리는 남아요.'; stat = h ? `지금 녹이면 온기 ${h}개` : `${MELT_AT}단계부터 녹일 수 있어요`; act = T < melting ? '한 번 더' : '녹이기'; cost = h ? '온기 ' + h : ''; can = h > 0; off = !h; }
-    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 특성'; const p = NODE[n.from[0]], rq = n.req && L(p.id) > 0; if (n.kind === 'weapon') stat = gain(n.w); note = rq ? `${NODE[n.req[0]].name} ${n.req[1]}단에 열려요. 지금 ${L(n.req[0])}단이에요.` : p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${jong(p.name) ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(n.base); }
+    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 특성'; const p = NODE[n.from[0]]; if (n.kind === 'weapon') stat = gain(n.w); note = p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${jong(p.name) ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(n.base); }
     else if (!known) { const q = SQUISH[n.q]; name = '아직 못 만난 말랑이'; note = `${q.mat * PER_MAT + 1}단계 ${MATERIALS[q.mat].name} 속에 있어요. 구출하면 조수로 고용할 수 있어요.`; off = true; act = '잠김'; }
     else {
       const full = l >= n.max; can = !full && costOf(n) <= purse(n); act = full ? '완료' : n.kind === 'weapon' ? '구입' : n.kind === 'pal' ? l ? '훈련' : '고용' : l ? '강화' : '찍기'; cost = full ? '최대' : fmt(costOf(n)); off = full; lvl = n.max > 1 ? n.max >= 1e5 ? `Lv.${l}` : `${l} / ${n.max}` : '';

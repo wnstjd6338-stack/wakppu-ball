@@ -46,7 +46,7 @@ const SQUISH = [
 // ───────── 특성나무 ─────────
 // 줄기는 무기 열둘, 짝수 무기의 왼쪽으로는 손맛 가지, 홀수 무기의 오른쪽으로는 살림과 조수 가지가 뻗는다.
 // 땅속 뿌리는 온기로 키우고 녹여도 남는다. x, y 한 칸은 30픽셀이고 위쪽이 음수.
-// 무기는 단련해야 다음으로 넘어간다: 5단에서 각성(×1.5)해 다음 무기가 열리고, 10단에서 황금 무기(×1.5)가 된다
+// 단련 5단에서 각성(×1.5), 10단에서 황금 무기(×1.5)가 된다. 건너뛰고 조각을 모아 다음 무기를 사도 된다
 const HOT = .25, RICH = .15, FORGE_AT = 5, forge = l => (1 + .3 * l) * (l >= FORGE_AT ? 1.5 : 1) * (l >= 10 ? 1.5 : 1);
 const NODES = [], NODE = {};
 {
@@ -71,7 +71,7 @@ const NODES = [], NODE = {};
   ];
   WEAPONS.forEach((w, i) => {
     const sd = i & 1 ? 1 : -1, t = TRAIT[i];
-    add('w' + i, X[i], Y(i), i ? ['w' + (i - 1)] : [], { kind: 'weapon', w: i, name: w.name, note: w.note, base: w.cost, req: i ? ['d' + (i - 1), FORGE_AT] : null });
+    add('w' + i, X[i], Y(i), i ? ['w' + (i - 1)] : [], { kind: 'weapon', w: i, name: w.name, note: w.note, base: w.cost });
     add('d' + i, X[i] + 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'forge', w: i, icon: 'x_forge', name: LV[i], note: `${FORGE_AT}단에 각성, 10단에 황금 무기가 돼요. 다른 무기도 3%씩 세져요.`, max: 10, era: i, k: .55, grow: 1.6, show: l => '피해 ' + x1(forge(l)) });
     add('a' + i, X[i] - 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'trait', w: i, icon: t[1], name: t[0], note: t[2], era: i, k: 3 });
     add('b' + i, X[i] - 1.5 * sd, Y(i) - 1.12, ['a' + i], { kind: 'trait', w: i, icon: t[4], name: t[3], note: t[5], max: 3, era: i, k: 4, grow: 3, show: t[6] });
