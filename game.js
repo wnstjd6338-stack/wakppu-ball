@@ -136,13 +136,14 @@
   function startFever() { gauge = 1; fever = feverLen(); Sfx.play('fever', { jit: 0 }); Sfx.fever(true); flashUp(PAL.y, .5); toast('피버 타임! 피해와 조각이 두 배'); jolt(5); }
 
   function finish(x, y) {
-    const b = ball, reward = Eco.reward(S.stage, b.boss) * gain() * (b.gold ? 10 : 1) * (fever > 0 ? 2 : 1), id = MATERIALS[b.mat].id, left = b.shatter(), fastGame = b.R < 40 && palDps() > b.max * 2; earn(reward * .5);
+    const b = ball, reward = Eco.reward(S.stage, b.boss) * gain() * (b.gold ? 10 : 1) * (fever > 0 ? 2 : 1), id = MATERIALS[b.mat].id, left = b.shatter(), fastGame = b.R < 40 && palDps() > b.max * 2, first = !S.n[b.sq]; earn(reward * .5);
+    next = fastGame && !first ? .34 : first || b.boss ? .95 : .62; b.exit = next - .2; // 다음 공 예약이 먼저, 연출은 그다음
     Sfx.play(id + 2, { g: 1, at: .03 }); Sfx.play(id + 1, { g: .8, rate: .8, at: .07 }); Sfx.play('sub', { g: b.boss ? 1 : .62, at: .03 }); Sfx.play('pop', { g: .95, at: .1 }); Sfx.duck(.75, .35);
     breakOff(left, x * .3, y * .3 + 8, b.boss ? 250 : 190); burst(bx(), by(), 40, [...b.ramp.slice(1), '#fff'], 260, 60, .8); rings.push({ x: bx(), y: by(), t: 0, k: 2, s: 1 }); stop(b.boss ? .24 : .11); jolt(b.boss ? 15 : 8); buzz(b.boss ? [40, 30, 70] : 35); flashUp('#fff', b.boss ? .6 : .3); zoom = b.boss ? .16 : .1;
     word(b.boss || b.gold ? '콰광!' : '파삭!', bx(), by() - b.R - 20, PAL.p, 1); b.hp = 0; b.mood = 'eye_wow'; b.moodT = .22; b.vy = b.boss ? -330 : -270; b.oy = -1; b.sqv = -7; b.jel = 4; b.dents = [];
     number(reward * .5, bx(), by() - 8, false, true);
-    S.broke++; const first = !S.n[b.sq]; S.n[b.sq]++; if (b.gold) S.ng[b.sq]++;
-    swings.filter(s => s.w === 6).forEach(s => s.dud = 1); next = fastGame && !first ? .34 : first || b.boss ? .95 : .62; b.exit = next - .2;
+    S.broke++; S.n[b.sq]++; if (b.gold) S.ng[b.sq]++;
+    swings.filter(s => s.w === 6).forEach(s => s.dud = 1);
     if (S.stage < S.best && !S.auto) { S.ball = Math.min(S.ball, PER_STAGE - 2); } else if (++S.ball >= PER_STAGE) { S.ball = 0; S.stage++; if (S.stage > S.best) { S.best = S.stage; } if (Eco.matOf(S.stage) !== b.mat) later(() => toast(`${S.stage}단계 · 이번 껍질은 ${MATERIALS[Eco.matOf(S.stage)].name}`), 700); }
     if (first) { later(() => { Sfx.play('found', { jit: 0 }); toast(`새 말랑이 발견! ${SQUISH[b.sq].name}`, 's_' + SQUISH[b.sq].id); dirty = true; paintBg(); }, 380); } else if (b.gold) { later(() => { Sfx.play('unlock', { jit: 0 }); toast(`황금 ${SQUISH[b.sq].name}! 조각 열 배`, 's_' + SQUISH[b.sq].id, 'gold'); }, 300); }
     dirty = true;
@@ -324,7 +325,7 @@
   stage.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; e.preventDefault(); Sfx.init(); pos(e); ids.add(e.pointerId); aim.hover = e.pointerType === 'mouse'; aim.down = true; heldFor = 0; try { stage.setPointerCapture(e.pointerId); } catch (x) { } attack(true); });
   stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim.hover = true; if (aim.hover || ids.has(e.pointerId)) pos(e); });
   const up = e => { ids.delete(e.pointerId); if (!ids.size) aim.down = false; }; for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, up); addEventListener('blur', () => { ids.clear(); aim.down = false; }); stage.addEventListener('pointerleave', e => { if (!ids.has(e.pointerId)) aim.hover = false; }); stage.addEventListener('contextmenu', e => e.preventDefault());
-  addEventListener('pointerdown', () => Sfx.init(), true);
+  for (const n of ['pointerdown', 'pointerup', 'touchend']) addEventListener(n, () => Sfx.init(), true); // 터치는 손을 뗄 때라야 소리를 허락하는 브라우저가 있다
   addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,dialog') || e.ctrlKey || e.metaKey || e.altKey) return; const i = '1234567890-='.indexOf(e.key); if (i >= 0 && e.key.length === 1) { Sfx.init(); if (S.w[i]) equip(i); } else if (e.code === 'Space' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); Sfx.init(); if (!e.repeat && ball) { if (!aim.hover) { const s = spot || { x: rand(-20, 20), y: rand(-22, 14) }; aim.x = bx() + s.x; aim.y = by() + s.y; } aim.down = true; ids.add('k'); attack(true); } } });
   addEventListener('keyup', e => { if (e.code === 'Space') up({ pointerId: 'k' }); });
   for (const b of document.querySelectorAll('.tabs button')) b.onclick = () => { Sfx.play('tab'); setTab(b.dataset.t); };

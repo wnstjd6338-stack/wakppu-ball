@@ -265,8 +265,8 @@ const Synth = (() => {
     steps.push(() => { let m = 0, l = 0; for (let i = 0; i < len; i++) { l += (o[i] - l) * .62; o[i] = l; m = Math.max(m, Math.abs(l)); } for (let i = 0; i < len; i++) o[i] *= .8 / m; });
     return { data: o, sr, steps };
   }
-  // 짧은 방 울림 (두 채널)
-  function room() { const n = SR * .55 | 0, ch = [new Float32Array(n), new Float32Array(n)]; for (const c of ch) { let l = 0; for (let i = 0; i < n; i++) { const t = i / SR; l += ((rnd() * 2 - 1) - l) * (.5 - .35 * t / .55); c[i] = l * Math.exp(-t / .1) * (t < .008 ? .2 : 1); } for (const d of [.011, .017, .023, .031]) c[(d + rnd() * .004) * SR | 0] += .7; } return ch; }
+  // 짧은 방 울림 (두 채널). 울림 효과는 오디오 장치와 샘플레이트가 똑같아야 해서 받은 값으로 만든다 (폰은 대개 48000)
+  function room(sr = SR) { const n = sr * .55 | 0, ch = [new Float32Array(n), new Float32Array(n)]; for (const c of ch) { let l = 0; for (let i = 0; i < n; i++) { const t = i / sr; l += ((rnd() * 2 - 1) - l) * (.5 - .35 * t / .55); c[i] = l * Math.exp(-t / .1) * (t < .008 ? .2 : 1); } for (const d of [.011, .017, .023, .031]) c[(d + rnd() * .004) * sr | 0] += .7; } return ch; }
 
   const MATS = ['wax', 'choco', 'sugar', 'ice', 'ceramic', 'rock'];
   // 만들 목록: 이름, 변주 수, 만드는 함수
@@ -280,7 +280,7 @@ const Synth = (() => {
 
 // ───────── 재생기 ─────────
 const Sfx = (() => {
-  const raw = {}, buf = {}, rr = {}; let ctx, bus, wet, comp, out, music, musicSrc, musicLp, live = 0;
+  const raw = {}, buf = {}, rr = {}; let ctx, bus, wet, comp, out, music, musicSrc, musicLp, live = 0, tries = 0;
   const vol = { sfx: .9, bgm: .35 };
   const done = new Set();
   const run = ([n, v, f]) => { (raw[n] = raw[n] || [])[v] = f(); };
@@ -294,16 +294,19 @@ const Sfx = (() => {
   }
   function init() {
     if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => { }); return; }
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC || tries++ > 2) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
-    ctx = new AC({ latencyHint: 'interactive' });
+    const c = new AC({ latencyHint: 'interactive' }); try { wire(c); } catch (e) { c.close(); throw e; }
+    ctx = c; setVol(); ctx.resume().catch(() => { });
+  }
+  // 소리 길을 다 이은 뒤에만 ctx로 쓴다. 중간에 실패하면 소리 없이 게임만 돈다
+  function wire(ctx) {
     bus = ctx.createGain(); wet = ctx.createGain(); wet.gain.value = .2; comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -13; comp.ratio.value = 4.5; comp.attack.value = .003; comp.release.value = .11; comp.knee.value = 8;
     const sh = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); } sh.curve = cv;
-    const conv = ctx.createConvolver(), r = Synth.room(), ir = ctx.createBuffer(2, r[0].length, Synth.SR); r.forEach((c, i) => ir.copyToChannel(c, i)); conv.buffer = ir;
-    out = ctx.createGain(); bus.connect(comp); bus.connect(wet); wet.connect(conv); conv.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
+    out = ctx.createGain(); bus.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
     music = ctx.createGain(); musicLp = ctx.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 5200; musicLp.connect(music); music.connect(ctx.destination);
-    setVol(); ctx.resume().catch(() => { });
+    const conv = ctx.createConvolver(), r = Synth.room(ctx.sampleRate), ir = ctx.createBuffer(2, r[0].length, ctx.sampleRate); r.forEach((c, i) => ir.copyToChannel(c, i)); conv.buffer = ir; bus.connect(wet); wet.connect(conv); conv.connect(comp);
   }
   function startMusic() {
     if (musicSrc || !ctx) return;
@@ -313,7 +316,7 @@ const Sfx = (() => {
   function setVol() { if (!ctx) return; bus.gain.setTargetAtTime(vol.sfx * 1.05, ctx.currentTime, .02); music.gain.setTargetAtTime(vol.bgm * .5, ctx.currentTime, .05); }
   function play(name, { g = 1, rate = 1, pan = 0, at = 0, jit = .04 } = {}) {
     if (!ctx || vol.sfx <= 0 || ctx.state === 'closed') return;
-    if (live > 40 && g < .5) return;
+    if (live > 40 && g < .5 || live > 8 && ctx.state !== 'running') return;
     if (!raw[name] || !raw[name].length) { const i = queue.findIndex(j => j[0] === name); if (i < 0) return; run(queue.splice(i, 1)[0]); }
     const list = raw[name], n = list.length; let v = (Math.random() * n) | 0; if (n > 1 && v === rr[name]) v = (v + 1) % n; rr[name] = v;
     let d = list[v]; if (!d) { d = list.find(Boolean); v = list.indexOf(d); }
@@ -325,6 +328,9 @@ const Sfx = (() => {
   // 큰 타격 순간 배경음을 눌러 줘서 더 세게 들리게 한다
   function duck(amount, t = .25) { if (!ctx) return; const g = music.gain, n = ctx.currentTime, v = vol.bgm * .5; g.cancelScheduledValues(n); g.setTargetAtTime(v * (1 - amount), n, .006); g.setTargetAtTime(v, n + t * .4, t); }
   function fever(on) { if (!ctx) return; if (musicSrc) musicSrc.playbackRate.setTargetAtTime(on ? 1.19 : 1, ctx.currentTime, .15); musicLp.frequency.setTargetAtTime(on ? 11000 : 5200, ctx.currentTime, .1); }
-  return { init, play, duck, fever, need, pump, vol, setVol, sleep(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); }, get on() { return !!ctx; } };
+  const sleep = on => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => { }); };
+  // 소리는 덤이다. 어떤 기기에서 무슨 오류가 나도 게임 진행까지 막지 않는다
+  let told = false; const safe = f => (...a) => { try { return f(...a); } catch (e) { if (!told) { told = true; console.warn('소리 오류', e); } } };
+  return { init: safe(init), play: safe(play), duck: safe(duck), fever: safe(fever), need, pump: safe(pump), vol, setVol: safe(setVol), sleep: safe(sleep), get on() { return !!ctx; } };
 })();
 if (typeof module !== 'undefined') module.exports = { Synth };
