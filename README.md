@@ -3,6 +3,8 @@
 왁스 코팅을 깨는 촉감 장난감 "왁뿌볼"을 무기 12종으로 때려 부수는 도트 인크리멘탈 게임입니다.
 설치나 빌드 없이 `index.html`을 브라우저로 열면 바로 됩니다.
 
+**[안드로이드 앱 내려받기 (APK)](https://github.com/wnstjd6338-stack/wakppu-ball/raw/main/download/wakppu-ball.apk)** · 안드로이드 7.0 이상, 인터넷 없이 실행됩니다.
+
 ## 조작
 
 | 동작 | 방법 |

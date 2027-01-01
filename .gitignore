@@ -2,3 +2,4 @@ android/out/
 android/build/
 *.keystore
 *.apk
+!download/*.apk
