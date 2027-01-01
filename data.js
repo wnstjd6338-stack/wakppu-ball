@@ -3,18 +3,18 @@ const TAGS = { blunt: '둔기', sharp: '칼날', rapid: '연타', blast: '폭발
 
 // mul 한 방 세기, cd 다음 공격까지(초), rad 깨지는 범위(픽셀), stop 멈칫(초), shake 흔들림
 const WEAPONS = [
-  { id: 'finger', name: '손가락', tag: 'rapid', cost: 0, up: 12, mul: 1, cd: .1, hold: .2, rad: 8, stop: .022, shake: 1, word: '톡!', note: '콕콕 찌르면 껍질에 잔금이 가요.' },
-  { id: 'pyong', name: '뿅망치', tag: 'blunt', cost: 40, up: 45, mul: 3.2, cd: .2, rad: 13, stop: .04, shake: 2, word: '뿅!', note: '뿅 소리로 때리는 장난감 망치예요.' },
-  { id: 'paw', name: '냥냥펀치', tag: 'rapid', cost: 550, up: 420, mul: 2.9, cd: .18, hits: 2, rad: 11, stop: .025, shake: 1.6, word: '냥!', note: '앞발 두 번이 한 번처럼 들어가요.' },
-  { id: 'bat', name: '나무 배트', tag: 'blunt', cost: 6e3, up: 3.6e3, mul: 24, cd: .34, rad: 17, stop: .075, shake: 4.5, word: '딱!', note: '정통으로 맞으면 공이 옆으로 밀려요.' },
-  { id: 'katana', name: '카타나', tag: 'sharp', cost: 5e4, up: 3e4, mul: 58, cd: .38, rad: 8, line: 1, stop: .09, shake: 4, word: '서걱!', note: '한 줄로 벤 다음, 한 박자 뒤에 갈라져요.' },
-  { id: 'pan', name: '프라이팬', tag: 'blunt', cost: 4e5, up: 2.4e5, mul: 145, cd: .44, rad: 25, stop: .1, shake: 6, word: '땡!', note: '넓은 바닥으로 한 면을 통째로 때려요.' },
-  { id: 'dynamite', name: '다이너마이트', tag: 'blast', cost: 3.2e6, up: 1.9e6, mul: 800, cd: 1.05, rad: 34, stop: .13, shake: 11, word: '쾅!', note: '붙여 놓고 잠깐 기다리면 터져요.' },
-  { id: 'saw', name: '전기톱', tag: 'sharp', cost: 2.6e7, up: 1.5e7, mul: 115, cd: .07, rad: 10, stop: .012, shake: 1.7, word: '지잉', note: '꾹 누르고 문지르면 계속 갈려요.' },
-  { id: 'anvil', name: '모루', tag: 'blunt', cost: 2.1e8, up: 1.25e8, mul: 3.6e3, cd: .95, rad: 30, stop: .15, shake: 13, word: '쿵!', note: '위에서 떨어져 공을 납작하게 눌러요.' },
-  { id: 'bbgun', name: '비비탄 기관총', tag: 'rapid', cost: 1.7e9, up: 1e9, mul: 500, cd: .06, rad: 8, stop: .008, shake: 1.3, word: '다다다', note: '꾹 누르면 비비탄이 쏟아져요.' },
-  { id: 'thunder', name: '번개망치', tag: 'blast', cost: 1.4e10, up: 8e9, mul: 1.5e4, cd: .8, rad: 30, stop: .14, shake: 12, word: '번쩍!', note: '내려치면 번개가 껍질을 타고 번져요.' },
-  { id: 'meteor', name: '운석', tag: 'blast', cost: 1.2e11, up: 7e10, mul: 1e5, cd: 2.3, rad: 60, stop: .22, shake: 20, word: '콰광!', note: '가게 지붕이 남아날지 모르겠어요.' }
+  { id: 'finger', name: '손가락', tag: 'rapid', cost: 0, mul: 1, cd: .1, hold: .2, rad: 8, stop: .022, shake: 1, word: '톡!', note: '콕콕 찌르면 껍질에 잔금이 가요.' },
+  { id: 'pyong', name: '뿅망치', tag: 'blunt', cost: 160, mul: 30, cd: .2, rad: 13, stop: .04, shake: 2, word: '뿅!', note: '뿅 소리로 때리는 장난감 망치예요.' },
+  { id: 'paw', name: '냥냥펀치', tag: 'rapid', cost: 2400, mul: 320, cd: .18, hits: 2, rad: 11, stop: .025, shake: 1.6, word: '냥!', note: '앞발 두 번이 한 번처럼 들어가요.' },
+  { id: 'bat', name: '나무 배트', tag: 'blunt', cost: 40000, mul: 37000, cd: .34, rad: 17, stop: .075, shake: 4.5, word: '딱!', note: '정통으로 맞으면 공이 옆으로 밀려요.' },
+  { id: 'katana', name: '카타나', tag: 'sharp', cost: 7.5e5, mul: 9.2e5, cd: .38, rad: 8, line: 1, stop: .09, shake: 4, word: '서걱!', note: '한 줄로 벤 다음, 한 박자 뒤에 갈라져요.' },
+  { id: 'pan', name: '프라이팬', tag: 'blunt', cost: 1.25e7, mul: 2.6e7, cd: .44, rad: 25, stop: .1, shake: 6, word: '땡!', note: '넓은 바닥으로 한 면을 통째로 때려요.' },
+  { id: 'dynamite', name: '다이너마이트', tag: 'blast', cost: 2.1e8, mul: 1.1e9, cd: 1.05, rad: 34, stop: .13, shake: 11, word: '쾅!', note: '붙여 놓고 잠깐 기다리면 터져요.' },
+  { id: 'saw', name: '전기톱', tag: 'sharp', cost: 3.3e9, mul: 2.2e9, cd: .07, rad: 10, stop: .012, shake: 1.7, word: '지잉', note: '꾹 누르고 문지르면 계속 갈려요.' },
+  { id: 'anvil', name: '모루', tag: 'blunt', cost: 6.5e10, mul: 8e11, cd: .95, rad: 30, stop: .15, shake: 13, word: '쿵!', note: '위에서 떨어져 공을 납작하게 눌러요.' },
+  { id: 'bbgun', name: '비비탄 기관총', tag: 'rapid', cost: 1.1e12, mul: 1.2e12, cd: .06, rad: 8, stop: .008, shake: 1.3, word: '다다다', note: '꾹 누르면 비비탄이 쏟아져요.' },
+  { id: 'thunder', name: '번개망치', tag: 'blast', cost: 2.4e13, mul: 4.8e14, cd: .8, rad: 30, stop: .14, shake: 12, word: '번쩍!', note: '내려치면 번개가 껍질을 타고 번져요.' },
+  { id: 'meteor', name: '운석', tag: 'blast', cost: 5.2e14, mul: 3.7e16, cd: 2.3, rad: 60, stop: .22, shake: 20, word: '콰광!', note: '가게 지붕이 남아날지 모르겠어요.' }
 ];
 
 // 껍질 재질. ramp는 어두운 쪽부터 밝은 쪽
@@ -29,28 +29,30 @@ const MATERIALS = [
 
 // 껍질 속 말랑이. ramp 그림자 → 하이라이트
 const SQUISH = [
-  { id: 'mochi', name: '찹쌀떡', mat: 0, dps: .6, cost: 30, ramp: ['#b9a9c4', '#dcd2e6', '#f7f2fb', '#ffffff'], mouth: 'm_smile', cheek: '#ff9fbb' },
-  { id: 'chick', name: '병아리', mat: 0, dps: 1.6, cost: 160, ramp: ['#c98a1c', '#f2b02e', '#ffe05c', '#fff5c4'], mouth: 'm_beak', top: 't_chick', cheek: '#ff9c40' },
-  { id: 'pudding', name: '푸딩', mat: 1, dps: 3.4, cost: 1.3e3, ramp: ['#cf8f2c', '#f2b84a', '#ffdf7a', '#fff5c4'], mouth: 'm_smile', top: 't_pudding', cheek: '#ff9c40', paint: 'caramel' },
-  { id: 'bear', name: '곰돌이', mat: 1, dps: 8, cost: 1.1e4, ramp: ['#6d3826', '#94552f', '#bd7843', '#dca06a'], mouth: 'm_muzzle', top: 't_bear', pair: 27, cheek: '#ef8f7e', paint: 'muzzle' },
-  { id: 'berry', name: '딸기', mat: 2, dps: 17, cost: 9e4, ramp: ['#a51c40', '#d93049', '#ff5060', '#ff9a96'], mouth: 'm_smile', top: 't_berry', cheek: '#ffb0a8', paint: 'seeds' },
-  { id: 'peach', name: '복숭아', mat: 2, dps: 38, cost: 7e5, ramp: ['#dd6a86', '#f79bad', '#ffc4c6', '#ffe9df'], mouth: 'm_open', top: 't_peach', cheek: '#ef628e', paint: 'crease' },
-  { id: 'penguin', name: '펭귄', mat: 3, dps: 85, cost: 5.5e6, ramp: ['#1c3573', '#2461b3', '#3b86d6', '#8fc6f5'], mouth: 'm_beak', top: 't_penguin', cheek: '#ffb0c6', paint: 'belly' },
-  { id: 'bunny', name: '눈토끼', mat: 3, dps: 190, cost: 4.5e7, ramp: ['#8f9fc4', '#c2cee6', '#eef3fb', '#ffffff'], mouth: 'm_smile', top: 't_bunny', pair: 15, cheek: '#8ae7f2' },
-  { id: 'cat', name: '치즈냥', mat: 4, dps: 420, cost: 3.6e8, ramp: ['#b5521b', '#e5822d', '#ffac4f', '#ffd596'], mouth: 'm_cat', top: 't_cat', pair: 21, cheek: '#ff9fbb', paint: 'stripes' },
-  { id: 'frog', name: '개구리', mat: 4, dps: 950, cost: 3e9, ramp: ['#2c7d48', '#55b84e', '#97e455', '#d3f99a'], mouth: 'm_frog', top: 't_frog', pair: 18, cheek: '#ff9fbb', paint: 'tummy' },
-  { id: 'octo', name: '우주문어', mat: 5, dps: 2100, cost: 2.4e10, ramp: ['#5a3a9c', '#8a62d4', '#c09bf3', '#e9d6ff'], mouth: 'm_octo', legs: 't_octo', cheek: '#ef628e', paint: 'dots' },
-  { id: 'star', name: '별사탕', mat: 5, dps: 4800, cost: 2e11, ramp: ['#cf8a16', '#f5bd2e', '#ffe873', '#fffbe0'], mouth: 'm_open', top: 't_star', cheek: '#ff9c40', paint: 'sparkle' }
+  { id: 'mochi', name: '찹쌀떡', mat: 0, ramp: ['#b9a9c4', '#dcd2e6', '#f7f2fb', '#ffffff'], mouth: 'm_smile', cheek: '#ff9fbb' },
+  { id: 'chick', name: '병아리', mat: 0, ramp: ['#c98a1c', '#f2b02e', '#ffe05c', '#fff5c4'], mouth: 'm_beak', top: 't_chick', cheek: '#ff9c40' },
+  { id: 'pudding', name: '푸딩', mat: 1, ramp: ['#cf8f2c', '#f2b84a', '#ffdf7a', '#fff5c4'], mouth: 'm_smile', top: 't_pudding', cheek: '#ff9c40', paint: 'caramel' },
+  { id: 'bear', name: '곰돌이', mat: 1, ramp: ['#6d3826', '#94552f', '#bd7843', '#dca06a'], mouth: 'm_muzzle', top: 't_bear', pair: 27, cheek: '#ef8f7e', paint: 'muzzle' },
+  { id: 'berry', name: '딸기', mat: 2, ramp: ['#a51c40', '#d93049', '#ff5060', '#ff9a96'], mouth: 'm_smile', top: 't_berry', cheek: '#ffb0a8', paint: 'seeds' },
+  { id: 'peach', name: '복숭아', mat: 2, ramp: ['#dd6a86', '#f79bad', '#ffc4c6', '#ffe9df'], mouth: 'm_open', top: 't_peach', cheek: '#ef628e', paint: 'crease' },
+  { id: 'penguin', name: '펭귄', mat: 3, ramp: ['#1c3573', '#2461b3', '#3b86d6', '#8fc6f5'], mouth: 'm_beak', top: 't_penguin', cheek: '#ffb0c6', paint: 'belly' },
+  { id: 'bunny', name: '눈토끼', mat: 3, ramp: ['#8f9fc4', '#c2cee6', '#eef3fb', '#ffffff'], mouth: 'm_smile', top: 't_bunny', pair: 15, cheek: '#8ae7f2' },
+  { id: 'cat', name: '치즈냥', mat: 4, ramp: ['#b5521b', '#e5822d', '#ffac4f', '#ffd596'], mouth: 'm_cat', top: 't_cat', pair: 21, cheek: '#ff9fbb', paint: 'stripes' },
+  { id: 'frog', name: '개구리', mat: 4, ramp: ['#2c7d48', '#55b84e', '#97e455', '#d3f99a'], mouth: 'm_frog', top: 't_frog', pair: 18, cheek: '#ff9fbb', paint: 'tummy' },
+  { id: 'octo', name: '우주문어', mat: 5, ramp: ['#5a3a9c', '#8a62d4', '#c09bf3', '#e9d6ff'], mouth: 'm_octo', legs: 't_octo', cheek: '#ef628e', paint: 'dots' },
+  { id: 'star', name: '별사탕', mat: 5, ramp: ['#cf8a16', '#f5bd2e', '#ffe873', '#fffbe0'], mouth: 'm_open', top: 't_star', cheek: '#ff9c40', paint: 'sparkle' }
 ];
 
 // ───────── 특성나무 ─────────
 // 줄기는 무기 열둘, 짝수 무기의 왼쪽으로는 손맛 가지, 홀수 무기의 오른쪽으로는 살림과 조수 가지가 뻗는다.
 // 땅속 뿌리는 온기로 키우고 녹여도 남는다. x, y 한 칸은 30픽셀이고 위쪽이 음수.
+// 무기는 단련해야 다음으로 넘어간다: 5단에서 각성(×1.5)해 다음 무기가 열리고, 10단에서 황금 무기(×1.5)가 된다
+const HOT = .25, RICH = .15, FORGE_AT = 5, forge = l => (1 + .3 * l) * (l >= FORGE_AT ? 1.5 : 1) * (l >= 10 ? 1.5 : 1);
 const NODES = [], NODE = {};
 {
   const add = (id, x, y, from, o) => { const n = { id, x, y, from, max: 1, grow: 1, kind: 'stat', ...o }; NODES.push(n); NODE[id] = n; };
   const pct = v => +(v * 100).toFixed(1) + '%', x1 = v => '×' + (v >= 100 ? Math.round(v) : +v.toFixed(v < 10 ? 2 : 1));
-  const C = WEAPONS.map(w => w.cost), X = [0, .25, -.2, .2, -.25, .2, -.15, .25, -.2, .2, -.2, 0], Y = i => +(-2.4 * i).toFixed(2);
+  const C = WEAPONS.map((w, i) => i ? w.cost : WEAPONS[1].cost / 10), X = [0, .25, -.2, .2, -.25, .2, -.15, .25, -.2, .2, -.2, 0], Y = i => +(-2.4 * i).toFixed(2);
   const LV = ['손가락 단련', '뿅 소리 키우기', '젤리 굳히기', '배트 길들이기', '칼 갈기', '팬 담금질', '화약 채우기', '톱날 세우기', '쇳덩이 덧대기', '탄창 늘리기', '번개 모으기', '운석 키우기'];
   // 무기마다 손맛이 바뀌는 특성 둘. a는 한 번에, b는 세 단계
   const TRAIT = [
@@ -68,68 +70,69 @@ const NODES = [], NODE = {};
     ['유성우', 'x_rain', '큰 운석 뒤로 작은 운석 셋이 쏟아져요.', '크레이터', 'x_crater', '넘친 피해가 다음 공까지 이어져요.', l => '넘친 피해의 ' + l * 20 + '%']
   ];
   WEAPONS.forEach((w, i) => {
-    const sd = i & 1 ? 1 : -1, t = TRAIT[i], c = C[i] || 30;
-    add('w' + i, X[i], Y(i), i ? ['w' + (i - 1)] : [], { kind: 'weapon', w: i, name: w.name, note: w.note, base: C[i] });
-    add('d' + i, X[i] + 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'forge', w: i, icon: 'x_forge', name: LV[i], note: `${w.name} 피해가 커지고, 다른 무기도 3%씩 세져요.`, max: 10, base: w.up, grow: 1.6, show: l => '피해 ' + x1(1 + .3 * l) });
-    add('a' + i, X[i] - 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'trait', w: i, icon: t[1], name: t[0], note: t[2], base: i ? c * 4 : 140 });
-    add('b' + i, X[i] - 1.5 * sd, Y(i) - 1.12, ['a' + i], { kind: 'trait', w: i, icon: t[4], name: t[3], note: t[5], max: 3, base: i ? c * 5 : 220, grow: 3, show: t[6] });
+    const sd = i & 1 ? 1 : -1, t = TRAIT[i];
+    add('w' + i, X[i], Y(i), i ? ['w' + (i - 1)] : [], { kind: 'weapon', w: i, name: w.name, note: w.note, base: w.cost, req: i ? ['d' + (i - 1), FORGE_AT] : null });
+    add('d' + i, X[i] + 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'forge', w: i, icon: 'x_forge', name: LV[i], note: `${FORGE_AT}단에 각성, 10단에 황금 무기가 돼요. 다른 무기도 3%씩 세져요.`, max: 10, era: i, k: .55, grow: 1.6, show: l => '피해 ' + x1(forge(l)) });
+    add('a' + i, X[i] - 1.45 * sd, Y(i) + .05, ['w' + i], { kind: 'trait', w: i, icon: t[1], name: t[0], note: t[2], era: i, k: 3 });
+    add('b' + i, X[i] - 1.5 * sd, Y(i) - 1.12, ['a' + i], { kind: 'trait', w: i, icon: t[4], name: t[3], note: t[5], max: 3, era: i, k: 4, grow: 3, show: t[6] });
   });
-  const st = (id, x, y, from, icon, name, note, max, base, grow, show, o) => add(id, x, y, [from], { icon, name, note, max, base, grow, show, ...o });
+  const st = (id, x, y, from, icon, name, note, max, era, k, grow, show, o) => add(id, x, y, [from], { icon, name, note, max, era, k, grow, show, ...o });
   // 왼쪽: 손맛
-  st('pow1', -2.8, -.25, 'd0', 'i_power', '손힘', '모든 피해가 세져요.', 10, 20, 1.55, l => '피해 ' + x1(1 + .5 * l));
-  st('crit1', -4, -.95, 'pow1', 'i_eye', '급소 눈', '급소가 터질 확률이 올라요.', 10, 90, 1.6, l => pct(.05 + .015 * l));
-  st('spot', -5.15, -1.75, 'crit1', 'i_lens', '돋보기', '반짝이는 점이 커지고, 맞히면 더 아파요.', 5, 300, 2.1, l => '점 피해 ' + x1(1 + .4 * l));
-  st('first', -2.95, -1.6, 'pow1', 'i_first', '첫인상', '새 공에 먹이는 첫 타가 세져요.', 5, 180, 2, l => '첫 타 ' + x1(1 + l));
-  st('speed1', -2.8, -5, 'd2', 'i_fast', '빠른 손', '무기를 더 빨리 휘둘러요.', 8, 1500, 1.9, l => '속도 ' + x1(1 / Math.pow(.96, l)));
-  st('combo1', -4.05, -4.55, 'speed1', 'i_combo', '콤보 근성', '콤보가 쌓일 때마다 피해가 붙어요.', 10, 1300, 1.7, l => '콤보당 +' + (.4 + .15 * l).toFixed(2) + '%');
-  st('comboT', -5.15, -5.35, 'combo1', 'i_clock', '끈기', '콤보가 더 천천히 끊겨요.', 5, 2500, 2.2, l => (2.2 + .5 * l).toFixed(1) + '초');
-  st('pow2', -3.35, -6.2, 'speed1', 'i_grip', '악력기', '모든 피해가 세져요.', 10, 3000, 1.6, l => '피해 ' + x1(1 + .5 * l));
-  st('critd1', -2.8, -9.8, 'd4', 'i_burst', '급소 한 방', '급소가 터졌을 때 더 아파요.', 10, 7e4, 1.7, l => '급소 ' + x1(3 + .4 * l));
-  st('boss', -4.05, -9.25, 'critd1', 'i_crown', '왕 사냥꾼', '왕왁뿌볼에 주는 피해가 커져요.', 10, 9e4, 1.7, l => '왕 피해 ' + x1(1 + .2 * l));
-  st('pow3', -3.35, -11, 'critd1', 'i_power', '쇠주먹', '모든 피해가 세져요.', 10, 1.8e5, 1.65, l => '피해 ' + x1(1 + .5 * l), { swap: 'steel' });
-  st('ccap', -5.1, -10.1, 'boss', 'i_cap', '한계 돌파', '콤보 추가 피해가 더 높이 쌓여요.', 5, 4e5, 2.5, l => 100 + 50 * l + '콤보까지');
-  st('feverx', -2.8, -14.6, 'd6', 'i_heat', '불타는 피버', '피버 동안 피해와 조각이 더 커져요.', 5, 5e6, 2.3, l => '피버 ' + x1(2 + .3 * l));
-  st('crit2', -4.05, -14.05, 'feverx', 'i_eye', '매의 눈', '급소가 터질 확률이 더 올라요.', 10, 6e6, 1.75, l => '+' + 2 * l + '%p', { swap: 'gold' });
-  st('speed2', -3.4, -15.85, 'feverx', 'i_fast', '잔상', '손이 안 보일 만큼 빨라져요.', 8, 1.6e7, 2.1, l => '속도 ' + x1(1 / Math.pow(.96, l)), { swap: 'gold' });
-  st('pow4', -2.8, -19.4, 'd8', 'i_power', '황금 주먹', '모든 피해가 세져요.', 10, 3e8, 1.7, l => '피해 ' + x1(1 + .5 * l), { swap: 'gold' });
-  st('critd2', -4.05, -18.9, 'pow4', 'i_burst', '회심의 한 방', '급소가 터졌을 때 훨씬 아파요.', 10, 5e8, 1.75, l => '급소 +' + (.6 * l).toFixed(1), { swap: 'gold' });
-  st('powE', -2.8, -24.2, 'd10', 'i_power', '끝없는 손힘', '몇 번이고 계속 세져요.', 1e6, 2.5e10, 2.1, l => '피해 ' + x1(Math.pow(1.3, l)), { swap: 'gold', inf: 1 });
-  st('critE', -4.05, -24.75, 'powE', 'i_burst', '끝없는 급소', '급소가 계속 아파져요.', 1e6, 5e10, 2.3, l => '급소 +' + (.8 * l).toFixed(1), { swap: 'gold', inf: 1 });
+  st('pow1', -2.8, -.25, 'd0', 'i_power', '손힘', '모든 피해가 세져요.', 10, 0, .9, 1.55, l => '피해 ' + x1(1 + .5 * l));
+  st('crit1', -4, -.95, 'pow1', 'i_eye', '급소 눈', '급소가 터질 확률이 올라요.', 10, 0, 4, 1.6, l => pct(.05 + .015 * l));
+  st('spot', -5.15, -1.75, 'crit1', 'i_lens', '돋보기', '반짝이는 점이 커지고, 맞히면 더 아파요.', 5, 0, 14, 2.2, l => '점 피해 ' + x1(1 + .4 * l));
+  st('first', -2.95, -1.6, 'pow1', 'i_first', '첫인상', '새 공에 먹이는 첫 타가 세져요.', 5, 0, 9, 2.1, l => '첫 타 ' + x1(1 + l));
+  st('speed1', -2.8, -5, 'd2', 'i_fast', '빠른 손', '무기를 더 빨리 휘둘러요.', 8, 2, 2.4, 1.9, l => '속도 ' + x1(1 / Math.pow(.96, l)));
+  st('combo1', -4.05, -4.55, 'speed1', 'i_combo', '콤보 근성', '콤보가 쌓일 때마다 피해가 붙어요.', 10, 2, 2.2, 1.7, l => '콤보당 +' + (.4 + .15 * l).toFixed(2) + '%');
+  st('comboT', -5.15, -5.35, 'combo1', 'i_clock', '끈기', '콤보가 더 천천히 끊겨요.', 5, 2, 4.5, 2.2, l => (2.2 + .5 * l).toFixed(1) + '초');
+  st('pow2', -3.35, -6.2, 'speed1', 'i_grip', '악력기', '모든 피해가 세져요.', 10, 2, 3, 1.65, l => '피해 ' + x1(1 + .5 * l));
+  st('critd1', -2.8, -9.8, 'd4', 'i_burst', '급소 한 방', '급소가 터졌을 때 더 아파요.', 10, 4, 1.4, 1.7, l => '급소 ' + x1(3 + .4 * l));
+  st('boss', -4.05, -9.25, 'critd1', 'i_crown', '왕 사냥꾼', '왕왁뿌볼에 주는 피해가 커져요.', 10, 4, 1.8, 1.7, l => '왕 피해 ' + x1(1 + .2 * l));
+  st('pow3', -3.35, -11, 'critd1', 'i_power', '쇠주먹', '모든 피해가 세져요.', 10, 4, 3, 1.65, l => '피해 ' + x1(1 + .5 * l), { swap: 'steel' });
+  st('ccap', -5.1, -10.1, 'boss', 'i_cap', '한계 돌파', '콤보 추가 피해가 더 높이 쌓여요.', 5, 4, 8, 2.5, l => 100 + 50 * l + '콤보까지');
+  st('feverx', -2.8, -14.6, 'd6', 'i_heat', '불타는 피버', '피버 동안 피해와 조각이 더 커져요.', 5, 6, 1.6, 2.3, l => '피버 ' + x1(2 + .3 * l));
+  st('crit2', -4.05, -14.05, 'feverx', 'i_eye', '매의 눈', '급소가 터질 확률이 더 올라요.', 10, 6, 1.9, 1.75, l => '+' + 2 * l + '%p', { swap: 'gold' });
+  st('speed2', -3.4, -15.85, 'feverx', 'i_fast', '잔상', '손이 안 보일 만큼 빨라져요.', 8, 6, 4.5, 2.1, l => '속도 ' + x1(1 / Math.pow(.96, l)), { swap: 'gold' });
+  st('pow4', -2.8, -19.4, 'd8', 'i_power', '황금 주먹', '모든 피해가 세져요.', 10, 8, 1.6, 1.7, l => '피해 ' + x1(1 + .5 * l), { swap: 'gold' });
+  st('critd2', -4.05, -18.9, 'pow4', 'i_burst', '회심의 한 방', '급소가 터졌을 때 훨씬 아파요.', 10, 8, 2.4, 1.75, l => '급소 +' + (.6 * l).toFixed(1), { swap: 'gold' });
+  st('powE', -2.8, -24.2, 'd10', 'i_power', '끝없는 손힘', '몇 번이고 계속 세져요.', 1e6, 10, 2, 2.1, l => '피해 ' + x1(Math.pow(1.3, l)), { swap: 'gold', inf: 1 });
+  st('critE', -4.05, -24.75, 'powE', 'i_burst', '끝없는 급소', '급소가 계속 아파져요.', 1e6, 10, 4, 2.3, l => '급소 +' + (.8 * l).toFixed(1), { swap: 'gold', inf: 1 });
   // 오른쪽: 살림
-  st('bag1', 2.8, -2.65, 'd1', 'i_bag', '조각 주머니', '부순 껍질에서 조각이 더 나와요.', 10, 90, 1.7, l => '조각 ' + x1(1 + .2 * l));
-  st('fev1', 2.8, -7.4, 'd3', 'i_gauge', '피버 예열', '피버 게이지가 빨리 차요.', 8, 9000, 1.9, l => '게이지 ' + x1(1 + .12 * l));
-  st('nap', 3.35, -8.65, 'fev1', 'i_nap', '낮잠 가게', '자리를 비운 사이 더 많이 모아요.', 5, 1.2e4, 2.6, l => '평소의 ' + (50 + 10 * l) + '%');
-  st('bag2', 2.8, -12.2, 'd5', 'i_bag', '큰 자루', '조각이 더 나와요.', 10, 6e5, 1.75, l => '조각 ' + x1(1 + .2 * l), { swap: 'mint' });
-  st('cheer1', 3.35, -13.45, 'bag2', 'i_paw', '말랑 응원', '조수들이 더 세게 들이받아요.', 10, 8e5, 1.7, l => '조수 ' + x1(1 + .4 * l));
-  st('gold1', 2.8, -17, 'd7', 'i_shard', '황금 코', '황금 왁뿌볼이 더 자주 나와요.', 5, 4e7, 2.4, l => '+' + l + '%p', { swap: 'gold' });
-  st('tip', 3.35, -18.25, 'gold1', 'i_gift', '왕의 팁', '왕왁뿌볼이 조각을 더 줘요.', 8, 5e7, 1.9, l => '왕 조각 ' + x1(1 + .25 * l));
-  st('bag3', 2.8, -21.8, 'd9', 'i_bag', '보물 창고', '조각이 더 나와요.', 10, 2.5e9, 1.75, l => '조각 ' + x1(1 + .2 * l), { swap: 'gold' });
-  st('cheer2', 3.35, -23.05, 'bag3', 'i_paw', '말랑 합창', '조수들이 더 세게 들이받아요.', 10, 3.5e9, 1.75, l => '조수 ' + x1(1 + .4 * l), { swap: 'gold' });
-  st('bagE', 2.8, -26.6, 'd11', 'i_bag', '끝없는 주머니', '조각이 계속 늘어요.', 1e6, 2e11, 2.3, l => '조각 ' + x1(Math.pow(1.15, l)), { swap: 'gold', inf: 1 });
-  st('cheerE', 3.35, -27.85, 'bagE', 'i_paw', '끝없는 응원', '조수가 계속 세져요.', 1e6, 3e11, 2.1, l => '조수 ' + x1(Math.pow(1.3, l)), { swap: 'gold', inf: 1 });
+  st('bag1', 2.8, -2.65, 'd1', 'i_bag', '조각 주머니', '부순 껍질에서 조각이 더 나와요.', 10, 1, 1.3, 1.7, l => '조각 ' + x1(1 + .2 * l));
+  st('fev1', 2.8, -7.4, 'd3', 'i_gauge', '피버 예열', '피버 게이지가 빨리 차요.', 8, 3, 1.5, 1.9, l => '게이지 ' + x1(1 + .12 * l));
+  st('nap', 3.35, -8.65, 'fev1', 'i_nap', '낮잠 가게', '자리를 비운 사이 더 많이 모아요.', 5, 3, 2, 2.6, l => '평소의 ' + (15 + 5 * l) + '%');
+  st('bag2', 2.8, -12.2, 'd5', 'i_bag', '큰 자루', '조각이 더 나와요.', 10, 5, 1.5, 1.75, l => '조각 ' + x1(1 + .2 * l), { swap: 'mint' });
+  st('cheer1', 3.35, -13.45, 'bag2', 'i_paw', '말랑 응원', '조수들이 더 세게 들이받아요.', 10, 5, 2, 1.7, l => '조수 ' + x1(1 + .1 * l));
+  st('gold1', 2.8, -17, 'd7', 'i_shard', '황금 코', '황금 왁뿌볼이 더 자주 나와요.', 5, 7, 1.5, 2.4, l => '+' + l + '%p', { swap: 'gold' });
+  st('tip', 3.35, -18.25, 'gold1', 'i_gift', '왕의 팁', '왕왁뿌볼이 조각을 더 줘요.', 8, 7, 1.9, 1.9, l => '왕 조각 ' + x1(1 + .25 * l));
+  st('bag3', 2.8, -21.8, 'd9', 'i_bag', '보물 창고', '조각이 더 나와요.', 10, 9, 1.5, 1.75, l => '조각 ' + x1(1 + .2 * l), { swap: 'gold' });
+  st('cheer2', 3.35, -23.05, 'bag3', 'i_paw', '말랑 합창', '조수들이 더 세게 들이받아요.', 10, 9, 2, 1.75, l => '조수 ' + x1(1 + .1 * l), { swap: 'gold' });
+  st('bagE', 2.8, -26.6, 'd11', 'i_bag', '끝없는 주머니', '조각이 계속 늘어요.', 1e6, 11, 1.7, 2.3, l => '조각 ' + x1(Math.pow(1.15, l)), { swap: 'gold', inf: 1 });
+  st('cheerE', 3.35, -27.85, 'bagE', 'i_paw', '끝없는 응원', '조수가 계속 세져요.', 1e6, 11, 2.5, 2.1, l => '조수 ' + x1(Math.pow(1.3, l)), { swap: 'gold', inf: 1 });
   // 오른쪽 바깥: 구출한 말랑이가 조수로 매달린다
   const HY = [-2, -2.75, -6.8, -7.55, -11.6, -12.35, -16.4, -17.15, -21.2, -21.95, -26, -26.75], HF = ['bag1', 'h0', 'fev1', 'h2', 'bag2', 'h4', 'gold1', 'h6', 'bag3', 'h8', 'bagE', 'h10'];
-  SQUISH.forEach((q, i) => add('h' + i, i & 1 ? 5.15 : 4.05, HY[i], [HF[i]], { kind: 'pal', q: i, icon: 's_' + q.id, name: q.name, note: '조수로 고용하면 공을 들이받아요.', max: 10, base: q.cost, grow: 1.6 }));
+  SQUISH.forEach((q, i) => add('h' + i, i & 1 ? 5.15 : 4.05, HY[i], [HF[i]], { kind: 'pal', q: i, icon: 's_' + q.id, name: q.name, note: '내가 가진 가장 센 무기의 힘을 빌려 들이받아요.', max: 10, era: i | 1, k: i & 1 ? 1.6 : .7, grow: 1.6 }));
   // 땅속: 온기로 키우는 뿌리
   const rt = (id, x, y, from, icon, name, note, max, cost, show) => add(id, x, y, [from], { kind: 'root', icon, name, note, max, cost, show, heat: 1 });
   add('melt', 0, 1.85, ['w0'], { kind: 'melt', icon: 'i_melt', name: '녹이기', note: '가게의 왁스를 몽땅 녹여 온기로 바꿔요.' });
-  rt('hot', -1.45, 2.75, 'melt', 'i_power', '뜨거운 손', '모든 피해가 커져요.', 1e6, l => l + 1, l => '피해 ×' + (1 + l));
-  rt('rich', 1.45, 2.75, 'melt', 'i_bag', '녹인 왁스 재활용', '얻는 조각이 늘어요.', 1e6, l => l + 1, l => '조각 ×' + (1 + .5 * l).toFixed(1));
+  rt('hot', -1.45, 2.75, 'melt', 'i_power', '뜨거운 손', '모든 피해가 커져요.', 1e6, l => l + 1, l => '피해 ' + x1(1 + HOT * l));
+  rt('rich', 1.45, 2.75, 'melt', 'i_bag', '녹인 왁스 재활용', '얻는 조각이 늘어요.', 1e6, l => l + 1, l => '조각 ' + x1(1 + RICH * l));
   rt('long', -2.75, 2.2, 'hot', 'i_combo', '식지 않는 피버', '피버가 길어져요.', 10, l => 2 + l * 2, l => 8 + l + '초');
   rt('gold', 2.75, 2.2, 'rich', 'i_shard', '황금 예감', '황금 왁뿌볼이 더 자주 나와요.', 12, l => 2 + l * 2, l => 3 + l + '%');
   rt('head', 0, 3.55, 'melt', 'i_fast', '단골 지름길', '녹인 뒤 더 높은 단계에서 시작해요.', 20, l => 3 + l * 3, l => 1 + l * 3 + '단계부터');
   rt('seed', 1.45, 4.1, 'head', 'i_seed', '씨앗 주머니', '녹인 뒤 조각을 조금 갖고 시작해요.', 9, l => 2 + l * 2, l => { const n = l ? 200 * Math.pow(8, l - 1) : 0; return '조각 ' + (n < 1e4 ? n : n < 1e8 ? Math.round(n / 1e4) + '만' : +(n / 1e8).toFixed(1) + '억') + '개'; });
 }
+for (const n of NODES) if (n.k) n.base = n.k * (n.era ? WEAPONS[n.era].cost : WEAPONS[1].cost / 10);
 const WARM = ['hot', 'rich', 'gold', 'long', 'head', 'seed'];
 
 const PER_STAGE = 6, PER_MAT = 5, MELT_AT = 30; // 한 단계 공 여섯(마지막은 왕왁뿌볼), 재질 하나에 다섯 단계, 녹이기는 30단계부터
 const Eco = {
-  hp: (s, boss) => 13.5 * Math.pow(1.75, s - 1) * Math.pow(1 + .3 * (s - 1), .53) * (boss ? 3.5 : 1),
-  reward: (s, boss) => 6.4 * Math.pow(1.55, s - 1) * (boss ? 4 : 1),
+  hp: (s, boss) => 13 * Math.pow(2.1, s - 1) * Math.pow(1 + .47 * (s - 1), 1.62) * (boss ? 3.5 : 1),
+  reward: (s, boss) => 5.8 * Math.pow(1.55, s - 1) * (boss ? 4 : 1),
   matOf: s => Math.floor((s - 1) / PER_MAT) % MATERIALS.length,
   ncost: (n, l) => n.cost ? n.cost(l) : n.base * Math.pow(n.grow, l),
-  // 말랑이는 내 손힘을 빌려 때린다. l 레벨, n 구출한 횟수
-  sdps: (q, l, n) => l ? q.dps * (1 + .5 * (l - 1)) * (1 + .03 * Math.min(n, 100)) : 0,
+  // 말랑이 한 마리가 가장 센 무기의 기본 힘에서 빌리는 몫. l 레벨, n 구출한 횟수
+  share: (l, n) => l ? .05 * (1 + .2 * (l - 1)) * (1 + .005 * Math.min(n, 100)) : 0,
   heat: best => best < MELT_AT ? 0 : Math.floor(Math.pow((best - 24) / 3, 1.55))
 };
 
@@ -137,20 +140,25 @@ const Eco = {
 function statsOf(L) {
   const A = (id, k) => 1 + k * L(id), all = WEAPONS.map((_, i) => L('d' + i)), forged = all.reduce((a, b) => a + b, 0);
   return {
-    dmg: A('pow1', .5) * A('pow2', .5) * A('pow3', .5) * A('pow4', .5) * Math.pow(1.3, L('powE')) * A('hot', 1),
-    w: WEAPONS.map((_, i) => (1 + .3 * all[i]) * (1 + .03 * (forged - all[i])) * (i === 1 && L('a1') ? 1.6 : 1)),
+    dmg: A('pow1', .5) * A('pow2', .5) * A('pow3', .5) * A('pow4', .5) * Math.pow(1.3, L('powE')) * A('hot', HOT),
+    w: WEAPONS.map((_, i) => forge(all[i]) * (1 + .03 * (forged - all[i])) * (i === 1 && L('a1') ? 1.6 : 1)),
     wcrit: WEAPONS.map((_, i) => i === 0 ? .1 * L('b0') : i === 9 ? .08 * L('b9') : 0), wcx: WEAPONS.map((_, i) => i === 2 ? L('b2') : i === 4 ? 2 * L('b4') : 0),
     crit: .05 + .015 * L('crit1') + .02 * L('crit2'), cx: 3 + .4 * L('critd1') + .6 * L('critd2') + .8 * L('critE'), spot: A('spot', .4), spotR: L('spot') * 1.2, first: 1 + L('first'),
     speed: Math.pow(.96, L('speed1') + L('speed2')), cd: WEAPONS.map((_, i) => i === 6 ? 1 - .14 * L('b6') : 1),
     combo: .004 + .0015 * L('combo1'), comboCap: 100 + 50 * L('ccap'), comboT: 2.2 + .5 * L('comboT'), boss: A('boss', .2),
     gauge: A('fev1', .12), feverX: 2 + .3 * L('feverx'), feverT: 8 + L('long'),
-    bag: A('bag1', .2) * A('bag2', .2) * A('bag3', .2) * Math.pow(1.15, L('bagE')) * A('rich', .5), tip: A('tip', .25), goldP: (3 + L('gold') + L('gold1')) / 100, nap: .5 + .1 * L('nap'),
-    cheer: A('cheer1', .4) * A('cheer2', .4) * Math.pow(1.3, L('cheerE')), head: 1 + 3 * L('head'), seed: L('seed') ? 200 * Math.pow(8, L('seed') - 1) : 0
+    bag: A('bag1', .2) * A('bag2', .2) * A('bag3', .2) * Math.pow(1.15, L('bagE')) * A('rich', RICH), tip: A('tip', .25), goldP: (3 + L('gold') + L('gold1')) / 100, nap: .15 + .05 * L('nap'),
+    cheer: A('cheer1', .1) * A('cheer2', .1) * Math.pow(1.3, L('cheerE')), head: 1 + 3 * L('head'), seed: L('seed') ? 200 * Math.pow(8, L('seed') - 1) : 0
   };
+}
+// 무기의 초당 피해. raw는 조수가 빌려 가는 기본 힘, 아니면 특성과 급소의 기대값까지
+function dpsOf(i, X, L, raw) {
+  const w = WEAPONS[i], a = L('a' + i), b = L('b' + i), one = X.dmg * X.w[i] * w.mul * (w.hits || 1) / ((w.hold || w.cd) * X.speed * X.cd[i]); if (raw) return one;
+  return one * [1 + a, 1 + [0, .3, .45, .6][b], 1 + a, (1 + .5 * a) * (1 + .18 * b), 1 + .6 * a, (1 + .2 * a) * (1 + .15 * b), 1 + .9 * a, 1 + a, 1 + .6 * a, 1 + a, 1 + .75 * a, 1 + .9 * a][i] * (1 + Math.min(1, X.crit + X.wcrit[i]) * (X.cx + X.wcx[i] - 1));
 }
 // 나무로 바뀌기 전 저장(v1)에서 강화에 쓴 조각을 모두 돌려준다
 function refundV1(o) {
   const sum = (b, g, n) => { let t = 0; for (let i = 0; i < Math.min(n || 0, 2000); i++) t += b * Math.pow(g, i); return t; }, U = { power: [10, 1.16], crit: [120, 1.42], critd: [260, 1.38], bag: [90, 1.5], speed: [400, 1.9], combo: [700, 1.75], friend: [900, 1.6] }; let t = 0;
-  for (const k in U) t += sum(...U[k], o.u && o.u[k]); WEAPONS.forEach((w, i) => { t += sum(w.up, 1.55, (o.w && o.w[i] || 0) - 1); }); SQUISH.forEach((q, i) => { t += sum(q.cost, 1.5, o.s && o.s[i]); }); return Number.isFinite(t) ? t : 0;
+  for (const k in U) t += sum(...U[k], o.u && o.u[k]); [30, 45, 420, 3.6e3, 3e4, 2.4e5, 1.9e6, 1.5e7, 1.25e8, 1e9, 8e9, 7e10].forEach((up, i) => { t += sum(up, 1.55, (o.w && o.w[i] || 0) - 1); }); [30, 160, 1.3e3, 1.1e4, 9e4, 7e5, 5.5e6, 4.5e7, 3.6e8, 3e9, 2.4e10, 2e11].forEach((c, i) => { t += sum(c, 1.5, o.s && o.s[i]); }); return Number.isFinite(t) ? t : 0;
 }
-if (typeof module !== 'undefined') module.exports = { WEAPONS, MATERIALS, SQUISH, NODES, NODE, WARM, Eco, PER_STAGE, PER_MAT, MELT_AT, TAGS, statsOf, refundV1 };
+if (typeof module !== 'undefined') module.exports = { WEAPONS, MATERIALS, SQUISH, NODES, NODE, WARM, Eco, PER_STAGE, PER_MAT, MELT_AT, TAGS, FORGE_AT, statsOf, dpsOf, refundV1 };

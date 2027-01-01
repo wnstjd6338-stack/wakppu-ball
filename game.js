@@ -5,16 +5,19 @@
 
   // ───────── 저장 ─────────
   const KEY = 'wakppu.v1';
-  const fresh = () => ({ v: 2, g: 0, tot: 0, heat: 0, heatAll: 0, melts: 0, stage: 1, best: 1, ball: 0, auto: true, cur: 0, t: { w0: 1 }, n: SQUISH.map(() => 0), ng: SQUISH.map(() => 0), broke: 0, hits: 0, maxCombo: 0, played: 0, at: Date.now(), opt: { sfx: .9, bgm: .35, shake: calm ? 0 : 1, vib: 1 } });
-  let S = fresh(), X = null, moved = 0; const L = id => S.t[id] || 0, own = i => L('w' + i) > 0, tune = () => { X = statsOf(L); };
+  const fresh = () => ({ v: 3, g: 0, tot: 0, heat: 0, heatAll: 0, melts: 0, stage: 1, best: 1, ball: 0, auto: true, cur: 0, t: { w0: 1 }, n: SQUISH.map(() => 0), ng: SQUISH.map(() => 0), broke: 0, hits: 0, maxCombo: 0, played: 0, at: Date.now(), opt: { sfx: .9, bgm: .35, shake: calm ? 0 : 1, vib: 1 } });
+  let S = fresh(), X = null, moved = 0, shifted = 0; const L = id => S.t[id] || 0, own = i => L('w' + i) > 0, tune = () => { X = statsOf(L); X.raw = WEAPONS.reduce((a, _, i) => own(i) ? Math.max(a, dpsOf(i, X, L, true)) : a, 0); };
+  const skin = i => L('d' + i) >= 10 ? 'gold' : undefined, bestW = () => WEAPONS.reduce((a, _, i) => own(i) && dpsOf(i, X, L) > dpsOf(a, X, L) ? i : a, 0); // 다 단련한 무기는 황금빛
   const adopt = o => {
-    if (!o || o.v !== 1 && o.v !== 2) return false; const f = fresh(), num = (v, d) => Number.isFinite(v) && v >= 0 ? v : d;
+    if (!o || ![1, 2, 3].includes(o.v)) return false; const f = fresh(), num = (v, d) => Number.isFinite(v) && v >= 0 ? v : d;
     for (const k of ['g', 'tot', 'heat', 'heatAll', 'melts', 'stage', 'best', 'ball', 'cur', 'broke', 'hits', 'maxCombo', 'played', 'at']) f[k] = num(o[k], f[k]);
     for (const k of ['n', 'ng']) f[k] = f[k].map((d, i) => num(o[k] && o[k][i], d)); for (const j in f.opt) f.opt[j] = num(o.opt && o.opt[j], f.opt[j]);
     let t = o.t; moved = 0; // 목록 가게였던 옛 저장: 무기와 온기 기술은 그대로 옮기고, 강화에 쓴 조각은 돌려준다
     if (o.v === 1) { t = { ...o.p }; WEAPONS.forEach((_, i) => { if (o.w && o.w[i] > 0) t['w' + i] = 1; }); moved = refundV1(o); f.g += moved; }
     for (const n of NODES) { const l = Math.min(n.max, Math.floor(num(t && t[n.id], 0))); if (l > 0 && n.kind !== 'melt') f.t[n.id] = l; }
-    f.auto = o.auto !== false; f.stage = clamp(f.stage | 0, 1, 1e4); f.best = Math.max(f.stage, f.best | 0); f.ball = clamp(f.ball | 0, 0, PER_STAGE - 1); if (!f.t['w' + f.cur]) f.cur = 0; S = f; tune(); return true;
+    f.auto = o.auto !== false; f.stage = clamp(f.stage | 0, 1, 1e4); f.best = Math.max(f.stage, f.best | 0); f.ball = clamp(f.ball | 0, 0, PER_STAGE - 1); if (!f.t['w' + f.cur]) f.cur = 0; S = f; tune(); shifted = 0;
+    if (o.v < 3) { const d = dpsOf(bestW(), X, L) * .7, was = S.stage; while (S.stage > 1 && Eco.hp(S.stage) / d > 12) S.stage--; if (S.stage < was) { shifted = S.stage; S.ball = 0; S.auto = true; } } // 체력이 새로 맞춰져서, 지금 힘으로 깰 수 있는 단계로 옮긴다
+    return true;
   };
   const save = () => { S.at = Date.now(); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) { } };
   const load = () => { try { return adopt(JSON.parse(localStorage.getItem(KEY))); } catch (e) { return false; } };
@@ -29,7 +32,7 @@
 
   // ───────── 능력치 ─────────
   const fm = () => fever > 0 ? X.feverX : 1, comboMul = () => 1 + Math.min(combo, X.comboCap) * X.combo, hitDmg = i => X.dmg * WEAPONS[i].mul * X.w[i], cdOf = i => WEAPONS[i].cd * X.speed * X.cd[i];
-  const pal1 = i => Eco.sdps(SQUISH[i], L('h' + i), S.n[i]) * X.dmg * X.cheer, palDps = () => SQUISH.reduce((a, _, i) => a + pal1(i), 0);
+  const pal1 = i => Eco.share(L('h' + i), S.n[i]) * X.raw * X.cheer, palDps = () => SQUISH.reduce((a, _, i) => a + pal1(i), 0);
   // 부서진 공 하나의 조각 값
   const worth = b => Eco.reward(S.stage, b.boss) * X.bag * (b.boss ? X.tip : 1) * (b.gold ? 10 : 1) * fm();
   const earn = n => { S.g += n; S.tot += n; };
@@ -102,7 +105,7 @@
   }
   const jolt = (v, dx = 0, dy = 0) => { shake = Math.min(24, Math.max(shake, v * S.opt.shake)); kickX += dx * S.opt.shake; kickY += dy * S.opt.shake; };
   const stop = t => { freeze = Math.max(freeze, calm ? t * .5 : t); };
-  const buzz = ms => { if (S.opt.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
+  const buzz = ms => { if (S.opt.vib && navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) try { navigator.vibrate(ms); } catch (e) { } };
 
   // 실제로 공에 꽂히는 순간. 모든 무기가 여기를 지난다
   function impact(wi, x, y, o = {}) {
@@ -123,6 +126,7 @@
     // 이펙트
     rings.push({ x: wx, y: wy, t: 0, k: crit || heavy ? 1 : 0, s: fast ? .6 : 1 }); if (crit) { for (let i = 0; i < 7; i++) parts.push({ x: wx, y: wy, vx: rand(-150, 150), vy: rand(-190, 20), l: rand(.35, .7), im: 'starry', g: 300 }); if (!fast) flashUp('#fff5c4', .3); }
     burst(wx, wy, fast ? 3 : 6, ['#fff', b.ramp[4], b.ramp[3]], 90 + w.shake * 12, 20, .35); if (ex > .3) burst(wx, wy, 2, [SQUISH[b.sq].ramp[2]], 60, 30, .4);
+    const fl = L('d' + wi); if (fl >= FORGE_AT && !o.small && !calm) { const gold = fl >= 10, c = gold ? ['#fff5c4', '#ffe05c', '#ff9c40'] : ['#fff', '#8ae7f2', '#6fa8ff']; burst(wx, wy, fast ? 2 : gold ? 12 : 8, c, 150 + w.shake * 12, 40, .4); if (!fast) rings.push({ x: wx, y: wy, t: 0, k: 1, s: gold ? 1.3 : 1.1 }); }
     breakOff(out, x, y, 62 + w.shake * 13 + (crit ? 40 : 0), out.length > 20); number(dmg, wx, wy - 8, crit, weak, fast || w.id === 'paw');
     if (crit) word('급소!', wx, wy - 26, PAL.o, !fast && T - lastWord > .25); else if (!o.mute) word(w.word, wx + nx * 30, wy - 24 + ny * 10);
     if (hot) { spot = null; spotT = .35; }
@@ -193,7 +197,7 @@
 
   const BIG = { bat: 1, pan: 1, anvil: 1, thunder: 1, meteor: 1 };
   function drawSwing(s) {
-    if (s.t < 0) return; const id = WEAPONS[s.w].id, XL = (BIG[id] || id === 'pyong' && L('a1')) && !s.mini, t = s.t, hitK = clamp(t / (s.T || .001), 0, 1), after = t - s.T, x = bx() + s.x, y = by() + s.y, im = XL ? Art.big(id) : Art.sprite(id), sd = s.side;
+    if (s.t < 0) return; const id = WEAPONS[s.w].id, XL = (BIG[id] || id === 'pyong' && L('a1')) && !s.mini, t = s.t, hitK = clamp(t / (s.T || .001), 0, 1), after = t - s.T, x = bx() + s.x, y = by() + s.y, sk = skin(s.w), im = XL ? Art.big(id, sk) : Art.sprite(id, sk), sd = s.side;
     if (id === 'finger') { const p = after < .03 ? -3 : after * 110 - 6; spr(im, x + sd * .55 * p, y + .8 * p, -.6 * sd, sd > 0 ? 9 : 9, 0, sd, 1); return; }
     if (id === 'paw') { const two = s.done2, k = two ? t - s.T - .075 : after, p = k < 0 ? -k * 700 + 2 : k < .03 ? -3 : k * 120 - 5, o = two ? 6 : -6; if (k < .11) spr(im, x + sd * (.55 * p + o), y + .8 * p, -.55 * sd, 12, 1, sd, 1); return; }
     if (id === 'katana') { const a = s.a - Math.PI / 2 * 0, dx = Math.cos(a), dy = Math.sin(a), L = 92; if (t < .2) { const k = clamp(t / .05, 0, 1), f = clamp((t - .07) / .13, 0, 1), th = u => 7 * Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - f); const e = -L + 2 * L * k; bar(x - dx * L, y - dy * L, x + dx * e, y + dy * e, u => th(u) + 2 * (1 - f), '#8ae7f2'); bar(x - dx * L * .94, y - dy * L * .94, x + dx * e * .94, y + dy * e * .94, th, '#fff'); } if (t < .3) { const e = L * clamp(t / .05, 0, 1) * .8 + 6; spr(im, x + dx * e, y + dy * e, a + Math.PI / 2 + .25, 6, 30); } return; }
@@ -262,13 +266,13 @@
     for (const q of shards) { const c = Math.cos(q.f); spr(q.im, q.x, q.y, q.r, q.im.width / 2, q.im.height / 2, Math.abs(c) < .25 ? .25 : c, 1); }
     for (const p of puffs) if (p.t > 0) { const k = p.t / p.l; disc(p.x, p.y, p.r * (k < .2 ? .5 + k * 2.5 : 1 - (k - .2) * .85), p.c[Math.min(p.c.length - 1, k * p.c.length | 0)]); }
     for (const s of swings) drawSwing(s);
-    if (b && !b.free) { const id = WEAPONS[S.cur].id, p = target(), tx = bx() + p.x, ty = by() + p.y, sd = p.x < -8 ? -1 : 1; if (id === 'saw' && T - sawT < .14) spr(Art.sprite('saw'), tx - sd * 6 + rand(-1, 1), ty + rand(-1, 1), sd * .22, 2, 10, sd, 1); if (id === 'bbgun' && T - gunT < .14) { const m = muzzle(p), a = Math.atan2(ty - m.y, (tx - m.x) * -sd); spr(Art.sprite('bbgun'), m.x + sd * rand(0, 3), m.y, -a * sd, 0, 8, sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? 'white' : undefined), m.x, m.y, rand(0, 3)); if (L('a9')) { const q = muzzle(p, -1), c = Math.atan2(ty - q.y, (tx - q.x) * sd); spr(Art.sprite('bbgun'), q.x - sd * rand(0, 3), q.y, c * sd, 0, 8, -sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? undefined : 'white'), q.x, q.y, rand(0, 3)); } } }
+    if (b && !b.free) { const id = WEAPONS[S.cur].id, p = target(), tx = bx() + p.x, ty = by() + p.y, sd = p.x < -8 ? -1 : 1; if (id === 'saw' && T - sawT < .14) spr(Art.sprite('saw', skin(7)), tx - sd * 6 + rand(-1, 1), ty + rand(-1, 1), sd * .22, 2, 10, sd, 1); if (id === 'bbgun' && T - gunT < .14) { const m = muzzle(p), a = Math.atan2(ty - m.y, (tx - m.x) * -sd); spr(Art.sprite('bbgun', skin(9)), m.x + sd * rand(0, 3), m.y, -a * sd, 0, 8, sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? 'white' : undefined), m.x, m.y, rand(0, 3)); if (L('a9')) { const q = muzzle(p, -1), c = Math.atan2(ty - q.y, (tx - q.x) * sd); spr(Art.sprite('bbgun', skin(9)), q.x - sd * rand(0, 3), q.y, c * sd, 0, 8, -sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? undefined : 'white'), q.x, q.y, rand(0, 3)); } } }
     for (const r of rings) { const k = r.t / .3; if (r.k < 2 && r.t < .13) { const f = Art.sprite(r.k ? (r.t < .045 ? 'hit0' : r.t < .09 ? 'hit1' : 'hit2') : r.t < .05 ? 'hit0' : 'hit2'); spr(f, r.x, r.y, 0, f.width / 2, f.height / 2, r.s, r.s); } if (r.k) ring(r.x, r.y, (r.k > 1 ? 24 + 90 * k * r.s : 10 + 42 * k), k < .35 ? 3 : k < .7 ? 2 : 1, k < .5 ? '#fff' : '#ffe9a8'); }
     for (const o of bolts) { if (o.t < 0) continue; if (o.k === 'shot') { bar(o.x0 + (o.x1 - o.x0) * .3, o.y0 + (o.y1 - o.y0) * .3, o.x1, o.y1, 2, '#ffe05c'); bar(o.x0 + (o.x1 - o.x0) * .6, o.y0 + (o.y1 - o.y0) * .6, o.x1, o.y1, 1, '#fff'); } else { for (let i = 1; i < o.p.length; i++) bar(...o.p[i - 1], ...o.p[i], o.w + 2, '#38a8da'); for (let i = 1; i < o.p.length; i++) bar(...o.p[i - 1], ...o.p[i], o.w, '#f4feff'); } }
     for (const p of parts) { if (p.im) spr(Art.sprite(p.im), p.x, p.y); else { g.fillStyle = p.c; g.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); } }
     for (const f of flyers) { const im = Art.sprite('s_' + SQUISH[f.i].id, f.gold ? 'gold' : undefined); spr(im, f.x, f.y, f.t * 6.28); }
     // 마우스를 올려 두면 무기가 손에 들려 있다
-    if (aim.hover && b && !aim.down && !swings.length && T - sawT > .14 && T - gunT > .14) { const w = WEAPONS[S.cur], im = Art.sprite(w.id), sd = aim.x < cx - 8 ? -1 : 1, bob = Math.round(Math.sin(T * 4) * 1.5), P = { finger: [9, 0, -.6, 5, 7], paw: [12, 1, -.55, 6, 9], saw: [2, 10, .22, 4, 0], bbgun: [0, 8, .35, 20, 14], anvil: [17, 21, 0, 0, -30], dynamite: [10, 15, .2, 14, 14], meteor: [16, 15, 0, 12, -34], katana: [6, 24, .7, 22, -6] }[w.id] || [im.width / 2, im.height - 4, .62, 26, 22]; spr(im, aim.x + sd * P[3], aim.y + P[4] + bob, P[2] * sd, P[0], P[1], sd, 1); }
+    if (aim.hover && b && !aim.down && !swings.length && T - sawT > .14 && T - gunT > .14) { const w = WEAPONS[S.cur], im = Art.sprite(w.id, skin(S.cur)), sd = aim.x < cx - 8 ? -1 : 1, bob = Math.round(Math.sin(T * 4) * 1.5), P = { finger: [9, 0, -.6, 5, 7], paw: [12, 1, -.55, 6, 9], saw: [2, 10, .22, 4, 0], bbgun: [0, 8, .35, 20, 14], anvil: [17, 21, 0, 0, -30], dynamite: [10, 15, .2, 14, 14], meteor: [16, 15, 0, 12, -34], katana: [6, 24, .7, 22, -6] }[w.id] || [im.width / 2, im.height - 4, .62, 26, 22]; spr(im, aim.x + sd * P[3], aim.y + P[4] + bob, P[2] * sd, P[0], P[1], sd, 1); }
     for (const nums of [0, 1]) for (const p of pops) { if (!!p.num !== !!nums) continue; const k = p.t / p.l, s = (p.t < .05 ? 1.6 : p.t < .09 ? 1.25 : 1) * (p.big || 1); if (k > .78 && (T * 40 | 0) & 1) continue; spr(p.im, p.x, p.y, p.r || 0, p.im.width / 2, p.im.height / 2, s, s); }
     g.setTransform(1, 0, 0, 1, 0, 0); if (flash > 0) { g.globalAlpha = Math.min(.75, flash); g.fillStyle = flashC; g.fillRect(0, 0, W, H); g.globalAlpha = 1; }
     if (zoom > 0 && !calm) { const z = 1 + zoom, w = W / z, h = H / z, fy = base - 40; g.drawImage(view, cx - w / 2, clamp(fy - h / 2, 0, H - h), w, h, 0, 0, W, H); }
@@ -298,38 +302,45 @@
     const b = slotEl[S.cur]; if (b) sty(b, '--cd', WEAPONS[S.cur].cd > .3 ? clamp((ready - T) / cdOf(S.cur), 0, 1).toFixed(2) : '0');
   }
   let toastQ = [], toastOn = false; function toast(t, icon, sw) { toastQ.push([t, icon, sw]); if (toastQ.length > 3) toastQ.shift(); if (!toastOn) showToast(); }
-  function showToast() { const n = toastQ.shift(); if (!n) { toastOn = false; el.toast.classList.remove('on'); return; } toastOn = true; el.toast.replaceChildren(...(n[1] ? [Art.icon(n[1], 2, n[2])] : []), Object.assign(document.createElement('span'), { textContent: n[0] })); el.toast.classList.remove('on'); void el.toast.offsetWidth; el.toast.classList.add('on'); later(showToast, 1900); }
+  function showToast() { const n = toastQ.shift(); if (!n) { toastOn = false; el.toast.classList.remove('on'); return; } toastOn = true; el.toast.replaceChildren(...(n[1] ? [Art.icon(n[1], WEAPONS.some(w => w.id === n[1]) ? 1 : 2, n[2])] : []), Object.assign(document.createElement('span'), { textContent: n[0] })); el.toast.classList.remove('on'); void el.toast.offsetWidth; el.toast.classList.add('on'); later(showToast, 1900); }
 
   // ───────── 무기 줄 ─────────
   const slotEl = [];
   function buildBar() { el.bar.replaceChildren(); WEAPONS.forEach((w, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.id = 'slot-' + w.id; slotEl[i] = b; b.onclick = () => { if (own(i)) equip(i); else Sfx.play('deny'); const k = WEAPONS.findIndex((_, j) => !own(j)); TreeView.select('w' + (own(i) || k < 0 ? i : Math.min(i, k)), 1); }; el.bar.append(b); paintSlot(i); }); }
-  function paintSlot(i) { const b = slotEl[i], w = WEAPONS[i], on = own(i), tag = Art.icon('tag_' + w.tag, 1); tag.classList.add('tg'); b.replaceChildren(Art.icon(on ? w.id : 'i_lock', on ? 1 : 2), ...(on ? [tag] : [])); b.setAttribute('aria-label', on ? `${w.name}, ${TAGS[w.tag]}` : `잠긴 무기, 조각 ${fmt(w.cost)}개`); b.title = on ? `${w.name} · ${TAGS[w.tag]}` : `조각 ${fmt(w.cost)}`; b.classList.toggle('lock', !on); b.classList.toggle('sel', i === S.cur); b.setAttribute('aria-pressed', i === S.cur); }
+  function paintSlot(i) { const b = slotEl[i], w = WEAPONS[i], on = own(i), tag = Art.icon('tag_' + w.tag, 1); tag.classList.add('tg'); b.replaceChildren(Art.icon(on ? w.id : 'i_lock', on ? 1 : 2, on ? skin(i) : undefined), ...(on ? [tag] : [])); b.setAttribute('aria-label', on ? `${w.name}, ${TAGS[w.tag]}` : `잠긴 무기, 조각 ${fmt(w.cost)}개`); b.title = on ? `${w.name} · ${TAGS[w.tag]}` : `조각 ${fmt(w.cost)}`; b.classList.toggle('lock', !on); b.classList.toggle('sel', i === S.cur); b.setAttribute('aria-pressed', i === S.cur); }
   function equip(i) { if (!own(i)) return; const old = S.cur; S.cur = i; ready = Math.min(ready, T + .05); paintSlot(old); paintSlot(i); Sfx.play('whoosh', { g: .7, rate: 1.3 }); Sfx.play('tab'); const b = slotEl[i], p = el.bar; p.scrollTo({ left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); TreeView.touch(); }
 
   // ───────── 특성나무 ─────────
   const costOf = n => Eco.ncost(n, L(n.id)), purse = n => n.heat ? S.heat : S.g; let melting = 0;
   const api = { level: id => id === 'melt' ? +(S.heatAll > 0) : L(id), // 한 번 녹인 뒤부터 뿌리가 열린다
     cost: costOf, purse, met: q => S.n[q] > 0, goldPal: q => S.ng[q] > 0, warm: () => S.heatAll > 0 || S.best >= MELT_AT - 5, cur: () => S.cur, buy: id => buy(id), select: () => { melting = 0; card(); if (Sfx.on) Sfx.play('tab'); }, zoomed: () => tools() };
+  const w0 = n => WEAPONS[n.w].id, jong = t => (t.charCodeAt(t.length - 1) - 0xac00) % 28 > 0;
   function buy(id, quiet) {
     const n = NODE[id]; if (n.kind === 'melt') return; if (n.kind === 'weapon' && L(id)) { equip(n.w); return; }
     if (!TreeView.ready(n)) { if (!quiet && L(id) < n.max) { Sfx.play('deny'); el.cbuy.classList.remove('no'); void el.cbuy.offsetWidth; el.cbuy.classList.add('no'); } return false; }
-    const c = costOf(n), first = !L(id); if (n.heat) S.heat -= c; else S.g -= c; S.t[id] = L(id) + 1; const l = L(id), full = l >= n.max; tune(); TreeView.bought(id, first, full);
+    const c = costOf(n), first = !L(id), up = n.kind === 'weapon' ? gain(n.w).slice(5) : ''; if (n.heat) S.heat -= c; else S.g -= c; S.t[id] = L(id) + 1; const l = L(id), full = l >= n.max; tune(); TreeView.bought(id, first, full);
     // 열매 껍질도 왁뿌볼이다
     Sfx.play(first ? 'wax2' : 'wax0', { g: first ? .9 : .6, rate: 1 + Math.min(l, 12) * .03 }); Sfx.play('buy', { jit: 0, rate: 1 + Math.min(l, 10) * .035, g: .9 }); if (first) Sfx.play('pop', { g: .6, rate: 1.15, at: .05 }); if (full && n.max > 1) Sfx.play('unlock', { jit: 0, at: .08 }); buzz(first ? 24 : 10);
-    if (n.kind === 'weapon') { Sfx.play('unlock', { jit: 0 }); equip(n.w); toast(`${n.name} 장만! 바로 때려 보세요`); } else if (n.kind === 'trait' && first) toast(`${WEAPONS[n.w].name} 특성 · ${n.name}`, n.icon); if (n.kind === 'pal' && first) syncPals();
+    if (n.kind === 'weapon') { Sfx.play('unlock', { jit: 0 }); equip(n.w); toast(`${n.name} 장만! 힘이 ${up}`, w0(n)); if (fever <= 0) gauge = 1; } // 새 무기는 첫 방부터 피버로 시작한다
+    else if (n.kind === 'forge' && (l === FORGE_AT || l === 10)) {
+      const nx = NODE['w' + (n.w + 1)], open = l === FORGE_AT && nx && !L(nx.id); Sfx.play(l === 10 ? 'unlock' : 'found', { jit: 0 }); paintSlot(n.w); cardOf = ''; if (open) TreeView.ring(nx.id);
+      toast(l === 10 ? `황금 ${WEAPONS[n.w].name} 완성!` : `${WEAPONS[n.w].name} 각성!` + (open ? ` ${nx.name}${jong(nx.name) ? '이' : '가'} 열렸어요` : ''), w0(n), skin(n.w)); if (ball && !ball.free) { jolt(4); flashUp(PAL.y, .35); }
+    } else if (n.kind === 'trait' && first) toast(`${WEAPONS[n.w].name} 특성 · ${n.name}`, n.icon); if (n.kind === 'pal' && first) syncPals();
     el.cbuy.classList.remove('yes'); void el.cbuy.offsetWidth; el.cbuy.classList.add('yes'); card(); refresh(); save(); return true;
   }
+  // 새 무기가 지금 가진 가장 센 무기보다 몇 배인지
+  const gainOf = i => dpsOf(i, X, L) / dpsOf(bestW(), X, L), gain = i => `지금보다 ×${gainOf(i) >= 10 ? Math.round(gainOf(i)) : gainOf(i).toFixed(1)}`;
   let cardOf = '';
   function card() {
     const n = NODE[TreeView.sel], l = L(n.id), open = TreeView.open(n) || n.kind === 'melt', known = TreeView.met(n), key = n.id + open + known + (n.kind === 'pal' && S.ng[n.q] > 0);
-    if (cardOf !== key) { cardOf = key; const big = n.kind === 'weapon'; el.cic.replaceChildren(big ? Art.icon(WEAPONS[n.w].id, 1, open ? undefined : PAL.K) : Art.icon(open && known ? n.icon : 'i_q', n.kind === 'pal' && known ? 2 : open && known ? 3 : 3, n.kind === 'pal' && S.ng[n.q] ? 'gold' : n.swap)); el.ccur.replaceChildren(Art.icon(n.heat ? 'i_heat' : 'i_shard', 1)); }
+    if (cardOf !== key) { cardOf = key; const big = n.kind === 'weapon'; el.cic.replaceChildren(big ? Art.icon(WEAPONS[n.w].id, 1, open ? skin(n.w) : PAL.K) : Art.icon(open && known ? n.icon : 'i_q', n.kind === 'pal' && known ? 2 : open && known ? 3 : 3, n.kind === 'pal' && S.ng[n.q] ? 'gold' : n.swap)); el.ccur.replaceChildren(Art.icon(n.heat ? 'i_heat' : 'i_shard', 1)); }
     let name = n.name, lvl = '', stat = '', note = n.note, act = '', cost = '', can = false, off = false;
     if (n.kind === 'melt') { const h = Eco.heat(S.best); note = '나무가 처음부터 다시 자라요. 산 무기와 뿌리는 남아요.'; stat = h ? `지금 녹이면 온기 ${h}개` : `${MELT_AT}단계부터 녹일 수 있어요`; act = T < melting ? '한 번 더' : '녹이기'; cost = h ? '온기 ' + h : ''; can = h > 0; off = !h; }
-    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 특성'; const p = NODE[n.from[0]]; note = p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${(p.name.charCodeAt(p.name.length - 1) - 0xac00) % 28 ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(n.base); }
+    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 특성'; const p = NODE[n.from[0]], rq = n.req && L(p.id) > 0; if (n.kind === 'weapon') stat = gain(n.w); note = rq ? `${NODE[n.req[0]].name} ${n.req[1]}단에 열려요. 지금 ${L(n.req[0])}단이에요.` : p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${jong(p.name) ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(n.base); }
     else if (!known) { const q = SQUISH[n.q]; name = '아직 못 만난 말랑이'; note = `${q.mat * PER_MAT + 1}단계 ${MATERIALS[q.mat].name} 속에 있어요. 구출하면 조수로 고용할 수 있어요.`; off = true; act = '잠김'; }
     else {
       const full = l >= n.max; can = !full && costOf(n) <= purse(n); act = full ? '완료' : n.kind === 'weapon' ? '구입' : n.kind === 'pal' ? l ? '훈련' : '고용' : l ? '강화' : '찍기'; cost = full ? '최대' : fmt(costOf(n)); off = full; lvl = n.max > 1 ? n.max >= 1e5 ? `Lv.${l}` : `${l} / ${n.max}` : '';
-      if (n.kind === 'weapon') { const w = WEAPONS[n.w]; lvl = TAGS[w.tag]; stat = `한 방 ${fmt(hitDmg(n.w) * (w.hits || 1), 1)}` + (l ? ` · 초당 ${fmt(hitDmg(n.w) * (w.hits || 1) / ((w.hold || w.cd) * X.speed * X.cd[n.w]), 1)}` : ''); if (l) { off = S.cur === n.w; act = off ? '드는 중' : '들기'; cost = ''; can = !off; } }
+      if (n.kind === 'weapon') { const w = WEAPONS[n.w]; lvl = TAGS[w.tag]; const one = hitDmg(n.w) * (w.hits || 1); stat = l ? `한 방 ${fmt(one)} · 초당 ${fmt(one / ((w.hold || w.cd) * X.speed * X.cd[n.w]))}` : gain(n.w); if (l) { off = S.cur === n.w; act = off ? '드는 중' : '들기'; cost = ''; can = !off; } }
       else if (n.kind === 'pal') stat = l ? `초당 ${fmt(pal1(n.q), 1)} · 구출 ${fmt(S.n[n.q])}번` : `구출 ${fmt(S.n[n.q])}번`;
       else if (n.show) stat = full ? n.show(l) : l ? `${n.show(l)} → ${n.show(l + 1).replace(/^[^×\d+-]*/, '')}` : n.show(1);
     }
@@ -369,7 +380,7 @@
   $('paste').onclick = () => { try { if (!adopt(JSON.parse(atob($('code').value.trim())))) throw 0; restart(); say('불러왔어요.'); } catch (e) { say('코드를 읽지 못했어요. 처음부터 끝까지 복사됐는지 확인해 주세요.'); } };
   let wipe = 0; $('reset').onclick = () => { if (T > wipe) { wipe = T + 5; say('정말 처음부터 할까요? 한 번 더 누르면 모두 지워져요.'); return; } const o = S.opt; S = fresh(); S.opt = o; restart(); save(); cloud(true); say('새 가게를 열었어요.'); };
   function restart() { combo = gauge = 0; fever = 0; Sfx.fever(false); shown = S.g; ball = null; bg = null; shards.length = swings.length = flyers.length = todo.length = 0; carry = homer = 0; tune(); spawn(); syncPals(); buildBar(); applyOpt(); TreeView.clear(); cardOf = ''; refresh(); save(); told(); }
-  const told = () => { if (moved > 0) { const m = moved; moved = 0; later(() => toast(`강화가 나무로 바뀌어서 쓴 조각 ${fmt(m)}개를 돌려드렸어요`, 'i_shard'), 600); } };
+  const told = () => { if (moved > 0) { const m = moved; moved = 0; later(() => toast(`강화가 나무로 바뀌어서 쓴 조각 ${fmt(m)}개를 돌려드렸어요`, 'i_shard'), 600); } if (shifted) { const m = shifted; shifted = 0; later(() => toast(`무기 힘이 새로 맞춰져서 ${m}단계부터 이어 가요`), 700); } };
 
   // ───────── 자리 비운 사이 ─────────
   function offline() {
