@@ -1,0 +1,330 @@
+// 왁뿌상회 소리 공방. 모든 소리를 파형 한 샘플씩 계산해서 만든다 (녹음 파일 없음).
+// 한 번의 타격 = [무기 소리] + [껍질 재질 소리] + [드러난 말랑이 소리] + [저역 쿵] 을 겹친 것.
+const Synth = (() => {
+  const SR = 44100, TAU = Math.PI * 2;
+  let seed = 20260101;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const R = (a, b) => a + rnd() * (b - a);
+  const X = (a, b) => a * Math.pow(b / a, rnd());
+  const mk = s => new Float32Array(Math.ceil(s * SR));
+
+  // 음이 떨어지는 사인파. 쿵, 퍽, 뽁의 몸통
+  function thump(o, t, f0, f1, glide, dec, amp, drive = 0) {
+    let p = 0; const n0 = t * SR | 0, N = Math.min(o.length - n0, dec * 7 * SR | 0), dk = Math.tanh(drive) || 1;
+    for (let i = 0; i < N; i++) {
+      const tt = i / SR; p += TAU * (f1 + (f0 - f1) * Math.exp(-tt / glide)) / SR;
+      let s = Math.sin(p); if (drive) s = Math.tanh(s * drive) / dk;
+      o[n0 + i] += s * amp * Math.exp(-tt / dec) * Math.min(1, tt / .0007);
+    }
+  }
+  // 물체 고유의 울림 (쇠, 나무, 유리): [주파수, 감쇠, 세기]
+  function modal(o, t, list, amp) {
+    const n0 = t * SR | 0;
+    for (const [f, d, a] of list) {
+      if (f > 19000) continue;
+      const N = Math.min(o.length - n0, d * 7 * SR | 0), w = TAU * f / SR, c = 2 * Math.cos(w), k = Math.exp(-1 / (d * SR));
+      let y1 = 0, y2 = -Math.sin(w), e = a * amp;
+      for (let i = 0; i < N; i++) { const y = c * y1 - y2; y2 = y1; y1 = y; o[n0 + i] += y * e * Math.min(1, i / 14); e *= k; }
+    }
+  }
+  // 필터가 움직이는 잡음. 바람, 폭발, 질척임
+  function noise(o, t, dur, { a = .001, d = .05, type = 'bp', f0 = 1000, f1 = f0, glide = dur / 3, q = 1, amp = 1, am = 0, amHz = 40, hold = 0 }) {
+    const n0 = t * SR | 0, N = Math.min(o.length - n0, dur * SR | 0); let lo = 0, bp = 0;
+    for (let i = 0; i < N; i++) {
+      const tt = i / SR, f = f1 + (f0 - f1) * Math.exp(-tt / glide), g = Math.min(1.4, 2 * Math.sin(Math.PI * Math.min(f, 10500) / SR / 1));
+      const x = rnd() * 2 - 1, hi = x - lo - bp / q; bp += g * .5 * hi; lo += g * .5 * bp; const h2 = x - lo - bp / q; bp += g * .5 * h2; lo += g * .5 * bp;
+      const s = type === 'bp' ? bp / Math.sqrt(q) : type === 'lp' ? lo : hi;
+      let e = tt < a ? tt / a : tt < a + hold ? 1 : Math.exp(-(tt - a - hold) / d);
+      if (am) e *= 1 - am * .5 * (1 + Math.sin(TAU * amHz * tt + 2 * Math.sin(tt * 90)));
+      o[n0 + i] += s * e * amp * Math.min(1, (N - i) / 90);
+    }
+  }
+  // 바삭 알갱이 하나: 아주 짧은 잡음으로 공명기를 툭 친다
+  function grain(o, t, f, dec, amp, ex = .0009) {
+    const n0 = t * SR | 0; if (n0 < 0) return;
+    const N = Math.min(o.length - n0, (dec * 7 + ex) * SR | 0), r = Math.exp(-1 / (dec * SR)), c = 2 * r * Math.cos(TAU * Math.min(f, 17000) / SR), ne = ex * SR, gain = amp * Math.sqrt(1 - r) * 2.3;
+    let y1 = 0, y2 = 0, px = 0;
+    for (let i = 0; i < N; i++) { const x = i < ne ? rnd() * 2 - 1 : 0, y = c * y1 - r * r * y2 + (x - px); px = x; y2 = y1; y1 = y; o[n0 + i] += y * gain; }
+  }
+  // 알갱이 수십 개가 우르르: 파사삭. pow가 클수록 앞쪽에 몰린다
+  function crunch(o, t, { n, dur, lo, hi, d0 = .0015, d1 = .006, amp = 1, pow = 2, fall = 1.6 }) {
+    for (let i = 0; i < n; i++) {
+      const u = Math.pow(rnd(), pow); grain(o, t + u * dur, X(lo, hi), X(d0, d1), amp * X(.25, 1) * Math.exp(-u * fall));
+    }
+  }
+  function click(o, t, amp, f = 5000) { grain(o, t, f, .0006, amp * 1.3, .0005); grain(o, t, f * .45, .0012, amp, .0007); }
+  // 말랑한 몸통의 질척, 찌걱
+  function squelch(o, t, dur, f0, f1, amp) {
+    noise(o, t, dur, { a: .006, d: dur * .32, f0, f1, glide: dur * .35, q: 4.5, amp: amp * .9, am: .75, amHz: R(34, 62) });
+    const k = 3 + (rnd() * 4 | 0);
+    for (let i = 0; i < k; i++) bubble(o, t + rnd() * dur * .6, X(260, 760), X(.008, .022), amp * R(.2, .5));
+  }
+  function bubble(o, t, f, d, amp, up = 1.9) {
+    const n0 = t * SR | 0, N = Math.min(o.length - n0, d * 6 * SR | 0); let p = 0;
+    for (let i = 0; i < N; i++) { const u = i / (d * 6 * SR); p += TAU * f * (1 + (up - 1) * u) / SR; o[n0 + i] += Math.sin(p) * amp * Math.exp(-i / (d * SR)) * Math.min(1, i / 40); }
+  }
+  // 목소리처럼 들리는 삑. 배음 많은 펄스를 포먼트 두 개로 거른다
+  function voice(o, t, dur, pitch, fm, amp, { vib = 0, breath = .05, a = .008, duty = .3 } = {}) {
+    const n0 = t * SR | 0, N = Math.min(o.length - n0, dur * SR | 0); let p = 0; const st = fm.map(() => [0, 0]);
+    for (let i = 0; i < N; i++) {
+      const u = i / N, f = pitch(u) * (1 + vib * Math.sin(TAU * 7 * i / SR)); p += f / SR; p -= p | 0;
+      const src = (p < duty ? 1 : -duty / (1 - duty)) + breath * (rnd() * 2 - 1); let s = src * .12;
+      fm.forEach(([f0, f1, q, g], k) => { const S = st[k], w = 2 * Math.sin(Math.PI * (f0 + (f1 - f0) * u) / SR), h = src - S[0] - S[1] / q; S[1] += w * h; S[0] += w * S[1]; s += S[1] * g / q * 2; });
+      o[n0 + i] += s * amp * Math.min(1, i / (a * SR)) * Math.min(1, (N - i) / (dur * .35 * SR));
+    }
+  }
+  // 마무리: 살짝 포화시키고 정해진 크기로 맞춘다
+  function fin(o, peak = .9, drive = 1.2) {
+    let m = 0; for (const v of o) m = Math.max(m, Math.abs(v)); if (!m) return o;
+    const k = drive / m, t = Math.tanh(drive), fade = Math.min(o.length, 400);
+    for (let i = 0; i < o.length; i++) o[i] = Math.tanh(o[i] * k) / t * peak * Math.min(1, (o.length - i) / fade);
+    return o;
+  }
+
+  // ───────── 재질: lv 0 금 가는 소리, 1 깨지는 소리, 2 와장창 ─────────
+  const MAT = {
+    wax: lv => {
+      const o = mk([.13, .24, .95][lv]);
+      click(o, 0, [.7, 1, 1.2][lv], 4200); thump(o, 0, [330, 250, 190][lv], [180, 130, 70][lv], .02, [.014, .026, .07][lv], [.3, .45, .95][lv]); modal(o, 0, [[R(980, 1180), [.007, .01, .016][lv], .5], [R(1900, 2300), .005, .4]], .7);
+      crunch(o, 0, { n: [16, 46, 130][lv], dur: [.06, .13, .3][lv], lo: 1500, hi: 6800, d0: .0009, d1: .0042, amp: [1, 1.1, 1.3][lv], pow: 2.2 });
+      if (lv) crunch(o, .01, { n: 16 * lv, dur: .09 * lv, lo: 700, hi: 1700, d0: .003, d1: .009, amp: .7, pow: 1.7 });
+      if (lv > 1) { crunch(o, .16, { n: 46, dur: .7, lo: 2200, hi: 7600, d0: .001, d1: .004, amp: .55, pow: 1.4, fall: 2.4 }); noise(o, 0, .2, { d: .035, f0: 3600, f1: 1400, q: .8, amp: .5 }); }
+      return fin(o, [.55, .74, .95][lv], 1.5);
+    },
+    choco: lv => {
+      const o = mk([.13, .26, .9][lv]);
+      click(o, 0, 1, 2600); thump(o, 0, [300, 230, 170][lv], [150, 110, 60][lv], .018, [.02, .036, .08][lv], [.55, .7, 1][lv], 1.5);
+      modal(o, 0, [[R(820, 940), .014, .8], [R(1400, 1650), .01, .7], [R(2300, 2700), .006, .6]], 1);
+      crunch(o, .002, { n: [10, 26, 80][lv], dur: [.05, .12, .3][lv], lo: 750, hi: 3200, d0: .002, d1: .008, amp: 1, pow: 2 });
+      if (lv > 1) { for (let i = 0; i < 9; i++) { const t = .05 + Math.pow(rnd(), 1.4) * .55; click(o, t, .5, 2200); thump(o, t, R(260, 420), 160, .01, .014, .3); } }
+      return fin(o, [.6, .78, .95][lv], 1.5);
+    },
+    sugar: lv => {
+      const o = mk([.24, .5, 1.5][lv]), n = [3, 9, 34][lv];
+      click(o, 0, .9, 8200); thump(o, 0, 420, 190, .012, .012, [.25, .4, .9][lv]);
+      for (let i = 0; i < n; i++) { const t = Math.pow(rnd(), 2) * [.03, .14, .75][lv], f = X(2600, 8200), a = X(.2, .8) * Math.exp(-t * 2.2); modal(o, t, [[f, X(.014, .075), a], [f * R(1.48, 1.72), X(.01, .04), a * .6], [f * R(2.2, 2.6), .012, a * .35]], .5); }
+      crunch(o, 0, { n: [10, 30, 90][lv], dur: [.04, .1, .3][lv], lo: 3200, hi: 11000, d0: .0008, d1: .004, amp: .8, pow: 2.3 });
+      return fin(o, [.5, .68, .92][lv], 1.25);
+    },
+    ice: lv => {
+      const o = mk([.2, .36, 1.3][lv]);
+      for (let i = 0; i < [1, 2, 6][lv]; i++) { const t = i * R(.012, .05); thump(o, t, R(4200, 6400), R(500, 950), R(.003, .007), R(.012, .03), .8 * Math.exp(-i * .3)); }
+      click(o, 0, 1, 6000); thump(o, 0, 260, [150, 110, 60][lv], .02, [.012, .024, .08][lv], [.4, .7, 1.3][lv]);
+      modal(o, 0, [[R(1750, 2050), .03, .4], [R(3100, 3500), .022, .35], [R(4700, 5300), .016, .25]], .6);
+      crunch(o, .003, { n: [12, 36, 120][lv], dur: [.05, .13, .36][lv], lo: 2000, hi: 9000, d0: .001, d1: .006, amp: 1, pow: 2 });
+      if (lv > 1) for (let i = 0; i < 16; i++) modal(o, .1 + Math.pow(rnd(), 1.3) * .8, [[X(2400, 6200), X(.01, .03), R(.1, .35)]], .7);
+      return fin(o, [.55, .72, .94][lv], 1.3);
+    },
+    ceramic: lv => {
+      const o = mk([.26, .5, 1.5][lv]), n = [2, 6, 24][lv];
+      click(o, 0, 1, 5200); thump(o, 0, 330, [190, 140, 70][lv], .015, [.014, .024, .07][lv], [.5, .7, 1.2][lv]);
+      for (let i = 0; i < n; i++) { const t = Math.pow(rnd(), 1.8) * [.02, .15, .8][lv], f = X(1350, 3900), a = X(.25, .9) * Math.exp(-t * 2); modal(o, t, [[f, X(.02, .07), a], [f * R(1.58, 1.7), X(.014, .05), a * .7], [f * R(2.4, 2.75), .02, a * .5], [f * 3.9, .008, a * .3]], .55); grain(o, t, f * 2, .003, a); }
+      crunch(o, 0, { n: [8, 24, 80][lv], dur: [.04, .11, .3][lv], lo: 1800, hi: 8000, d0: .001, d1: .005, amp: .9, pow: 2.2 });
+      return fin(o, [.55, .72, .94][lv], 1.35);
+    },
+    rock: lv => {
+      const o = mk([.2, .4, 1.4][lv]);
+      click(o, 0, 1, 2200); thump(o, 0, [230, 180, 140][lv], [90, 70, 42][lv], .02, [.03, .055, .16][lv], [.75, .9, 1.2][lv], 2);
+      crunch(o, 0, { n: [14, 40, 130][lv], dur: [.08, .2, .55][lv], lo: 300, hi: 2600, d0: .002, d1: .011, amp: 1.1, pow: 1.8 });
+      crunch(o, .01, { n: [6, 20, 60][lv], dur: [.1, .25, .9][lv], lo: 2400, hi: 6000, d0: .001, d1: .003, amp: .45, pow: 1.3 });
+      noise(o, 0, [.15, .3, 1][lv], { d: [.03, .07, .24][lv], type: 'lp', f0: 900, f1: 160, q: .8, amp: .7 });
+      return fin(o, [.62, .8, .96][lv], 1.8);
+    }
+  };
+  // 조각이 탁자에 떨어지는 소리
+  const TICK = {
+    wax: o => { grain(o, 0, X(2400, 4600), .0035, 1); grain(o, .002, X(1200, 1900), .004, .6); },
+    choco: o => { grain(o, 0, X(1100, 2000), .006, 1); thump(o, 0, 420, 260, .01, .008, .3); },
+    sugar: o => { const f = X(3600, 7200); modal(o, 0, [[f, .04, .6], [f * 1.61, .02, .3]], 1); },
+    ice: o => { thump(o, 0, X(3600, 5200), 1500, .004, .012, .7); grain(o, 0, 5200, .002, .5); },
+    ceramic: o => { const f = X(2100, 3800); modal(o, 0, [[f, .035, .6], [f * 1.64, .025, .4], [f * 2.6, .012, .3]], 1); },
+    rock: o => { grain(o, 0, X(500, 1300), .008, 1); thump(o, 0, 300, 150, .01, .012, .5); }
+  };
+
+  // ───────── 무기 ─────────
+  const WPN = {
+    finger: v => { const o = mk(.11); click(o, 0, .9, 3200); thump(o, 0, 480 + v * 40, 260, .012, .017, .9); modal(o, 0, [[1350 + v * 90, .006, .6], [2900, .004, .5]], .9); noise(o, 0, .05, { d: .009, f0: 1700, q: 1.2, amp: .6 }); return fin(o, .55); },
+    pyong: v => {
+      const o = mk(.34), b = [1, 1.09, .94, 1.16][v % 4];
+      click(o, 0, .8, 2400); thump(o, 0, 240, 110, .02, .03, .9);
+      voice(o, .004, .15, u => b * (620 + 980 * Math.sin(Math.min(1, u * 1.35) * Math.PI * .62)), [[1300, 2500, 5, .9], [2900, 3800, 6, .55]], 1, { breath: .16, a: .004, duty: .22 });
+      voice(o, .17, .1, u => b * (1180 - 420 * u), [[2100, 1500, 5, .7], [3600, 3000, 6, .35]], .42, { breath: .3, a: .008, duty: .22 });
+      noise(o, .002, .12, { d: .035, type: 'hp', f0: 3000, q: 1, amp: .18 });
+      return fin(o, .74, 1.4);
+    },
+    paw: v => {
+      const o = mk(.3); thump(o, 0, 210 + v * 14, 82, .02, .045, 1.3, 1.4); noise(o, 0, .07, { d: .014, type: 'lp', f0: 1500, f1: 400, q: .7, amp: .9 }); click(o, 0, .35, 1800);
+      noise(o, 0, .05, { d: .007, f0: 2200, f1: 1100, q: .8, amp: 1.1 }); for (let i = 0; i < 4; i++) grain(o, .003 + i * .004, X(2600, 5200), .002, .7);
+      return fin(o, .72, 1.3);
+    },
+    meow: v => { const o = mk(.3), b = [1, 1.13, .9][v % 3]; voice(o, 0, .26, u => b * (560 + 420 * Math.sin(Math.PI * Math.pow(u, .7))), [[500, 1250, 4, 1], [2300, 1700, 6, .6], [3300, 3300, 7, .25]], 1, { breath: .05, a: .02, duty: .34, vib: .01 }); return fin(o, .5, 1.1); },
+    bat: v => {
+      const o = mk(.34), b = R(.96, 1.05); click(o, 0, 3.4, 4800);
+      modal(o, 0, [[545 * b, .05, .9], [1210 * b, .034, 1], [1960 * b, .022, .9], [2870 * b, .015, .7], [3950 * b, .01, .5]], 1);
+      thump(o, 0, 190, 74, .018, .06, 1.5, 1.6); noise(o, 0, .1, { d: .012, f0: 3200, f1: 1600, q: .8, amp: 1.1 });
+      return fin(o, .92, 2);
+    },
+    katana: v => {
+      const o = mk(.75), b = R(.95, 1.06);
+      noise(o, 0, .2, { a: .018, d: .035, f0: 1800, f1: 9000, glide: .04, q: 1.6, amp: 1.3 });
+      modal(o, .012, [[2870 * b, .1, .25], [2877 * b, .22, .28], [4630 * b, .16, .3], [4642 * b, .24, .2], [6910 * b, .12, .24], [9120 * b, .07, .16]], .7);
+      return fin(o, .6, 1.1);
+    },
+    cut: v => { const o = mk(.4); click(o, 0, 1.4, 7400); noise(o, 0, .12, { d: .02, f0: 7500, f1: 2400, q: .9, amp: 1.2 }); thump(o, 0, 260, 70, .016, .05, .8, 1.4); crunch(o, 0, { n: 34, dur: .1, lo: 2600, hi: 9500, amp: 1 }); return fin(o, .88, 1.8); },
+    pan: v => {
+      const o = mk(1.7), b = [1, 1.06, .945, 1.12][v % 4], M = [];
+      for (const [f, d, a] of [[318, .62, .9], [747, .5, .75], [1216, .42, .8], [1894, .3, .6], [2652, .2, .5], [3710, .12, .4], [5120, .06, .3]]) M.push([f * b, d, a], [f * b * 1.0055 + 1.7, d * .9, a * .7]);
+      modal(o, 0, M, .55); click(o, 0, 1.4, 4200); thump(o, 0, 210, 68, .02, .075, 1.6, 1.6); noise(o, 0, .08, { d: .01, f0: 4200, f1: 2000, q: .7, amp: 1 });
+      return fin(o, .9, 1.9);
+    },
+    fuse: () => { const o = mk(.5); noise(o, 0, .45, { a: .02, hold: .25, d: .07, type: 'hp', f0: 4200, q: 1, amp: .35, am: .8, amHz: 53 }); crunch(o, 0, { n: 50, dur: .42, lo: 3500, hi: 9000, d0: .0006, d1: .002, pow: 1, fall: 0, amp: .8 }); return fin(o, .34, 1); },
+    dynamite: v => {
+      const o = mk(1.7); thump(o, 0, 150, 32, .07, .24, 1.3, 2.4); click(o, 0, 3, 2400); noise(o, 0, .5, { d: .07, f0: 5200, f1: 900, glide: .08, q: .7, amp: 2 });
+      noise(o, 0, 1.5, { a: .002, d: .17, type: 'lp', f0: 7000, f1: 190, glide: .09, q: .75, amp: 1.9 }); noise(o, .03, 1.5, { a: .05, d: .38, type: 'lp', f0: 700, f1: 110, glide: .3, q: .8, amp: 1.1, am: .5, amHz: 19 });
+      crunch(o, .06, { n: 60, dur: 1, lo: 500, hi: 3800, d0: .002, d1: .008, amp: .5, pow: 1.5 });
+      return fin(o, .99, 3.2);
+    },
+    saw: v => { // 톱날이 파고드는 한 박자
+      const o = mk(.13), f = 104 + v * 7; let p = 0;
+      for (let i = 0; i < o.length; i++) { const u = i / o.length; p += f * (1 + .25 * Math.sin(u * 3)) / SR; p -= p | 0; o[i] = Math.tanh(((p * 2 - 1) + .6 * (((p * 3.01) % 1) * 2 - 1)) * 2.2) * .5 * Math.min(1, i / 60) * Math.exp(-u * 2.6); }
+      noise(o, 0, .12, { d: .04, f0: 3600, f1: 2200, q: 1.2, amp: .8, am: .9, amHz: 210 }); crunch(o, 0, { n: 14, dur: .07, lo: 1800, hi: 6000, d1: .004, amp: .8, pow: 1.2 }); thump(o, 0, 150, 80, .02, .02, .7);
+      return fin(o, .6, 1.6);
+    },
+    rev: () => { const o = mk(.5); let p = 0; for (let i = 0; i < o.length; i++) { const u = i / o.length, f = 46 + 90 * Math.sin(Math.min(1, u * 2.2) * 1.57); p += f / SR; p -= p | 0; o[i] = Math.tanh(((p * 2 - 1) + .7 * ((p * 2 % 1) * 2 - 1) + .4 * (rnd() * 2 - 1)) * 1.8) * Math.min(1, u * 14) * Math.min(1, (1 - u) * 4); } return fin(o, .34, 1); },
+    fall: () => { const o = mk(.3); let p = 0; for (let i = 0; i < o.length; i++) { const u = i / o.length; p += TAU * (1900 - 1250 * u) / SR; o[i] = Math.sin(p + .5 * Math.sin(p * 2)) * Math.min(1, u * 20) * Math.min(1, (1 - u) * 12); } return fin(o, .2, 1); },
+    anvil: v => {
+      const o = mk(1.5), b = R(.97, 1.03); thump(o, 0, 120, 38, .035, .16, 1.4, 2.2); click(o, 0, 4, 3400);
+      modal(o, 0, [[428 * b, .36, .6], [431 * b, .3, .4], [1093 * b, .26, .7], [1099 * b, .22, .4], [1738 * b, .2, .6], [2604 * b, .13, .5], [3880 * b, .08, .5], [5300 * b, .04, .4]], 1);
+      noise(o, 0, .3, { d: .035, type: 'lp', f0: 5200, f1: 300, glide: .03, q: .7, amp: 1.5 }); crunch(o, .01, { n: 26, dur: .2, lo: 500, hi: 2600, d0: .002, d1: .007, amp: .7 });
+      return fin(o, .98, 2.6);
+    },
+    bbgun: v => { const o = mk(.09); click(o, 0, 1.2, 5600); modal(o, 0, [[R(1700, 2100), .007, .8], [R(2900, 3500), .005, .5]], 1); thump(o, 0, 300, 120, .008, .014, .5, 1.3); noise(o, 0, .05, { d: .008, f0: 3000, f1: 1200, q: .9, amp: .7 }); return fin(o, .6, 1.6); },
+    zap: () => { const o = mk(.4); noise(o, 0, .34, { a: .12, d: .07, f0: 900, f1: 7600, glide: .14, q: 2, amp: .8, am: 1, amHz: 88 }); for (let i = 0; i < 30; i++) grain(o, rnd() * .28, X(2500, 9000), .0016, rnd() * 1.2); return fin(o, .4, 1.5); },
+    thunder: v => {
+      const o = mk(1.8); click(o, 0, 2.2, 6200); thump(o, 0, 170, 34, .05, .24, 1.8, 2.4);
+      noise(o, 0, .22, { d: .035, type: 'hp', f0: 2400, q: .8, amp: 1.1 });
+      for (let i = 0; i < 34; i++) { const t = Math.pow(rnd(), 1.5) * .34; grain(o, t, X(1400, 9500), X(.001, .004), 2 * Math.exp(-t * 6)); }
+      let p = 0; for (let i = 0; i < .3 * SR; i++) { const u = i / (.3 * SR); p += (92 + 40 * Math.sin(u * 50)) / SR; p -= p | 0; o[i] += (p < .12 ? 1 : -.1) * .8 * Math.exp(-u * 4) * (rnd() > .25 ? 1 : 0); }
+      modal(o, 0, [[612, .24, .5], [1484, .18, .45], [2390, .1, .35]], .6);
+      noise(o, .08, 1.7, { a: .05, d: .36, type: 'lp', f0: 520, f1: 90, glide: .4, q: .9, amp: 1.5, am: .6, amHz: 11 });
+      return fin(o, .99, 2.8);
+    },
+    roar: () => { const o = mk(.75); noise(o, 0, .74, { a: .55, d: .1, f0: 260, f1: 1500, glide: .5, q: 1.1, amp: 1, am: .35, amHz: 27 }); let p = 0; for (let i = 0; i < .7 * SR; i++) { const u = i / (.7 * SR); p += TAU * (900 - 640 * u) / SR; o[i] += Math.sin(p) * .16 * u; } return fin(o, .5, 1.4); },
+    meteor: v => {
+      const o = mk(2.6); thump(o, 0, 130, 26, .12, .42, 1.5, 2.8); noise(o, 0, .8, { d: .12, f0: 6000, f1: 700, glide: .12, q: .7, amp: 2.2 }); thump(o, 0, 320, 60, .03, .09, 1.2, 2); click(o, 0, 2.4, 2000);
+      noise(o, 0, 2.5, { a: .002, d: .3, type: 'lp', f0: 8500, f1: 150, glide: .13, q: .7, amp: 2 }); noise(o, .05, 2.5, { a: .1, d: .6, type: 'lp', f0: 420, f1: 70, glide: .6, q: .9, amp: 1.6, am: .55, amHz: 14 });
+      crunch(o, .1, { n: 120, dur: 1.9, lo: 260, hi: 3000, d0: .002, d1: .012, amp: .7, pow: 1.5 });
+      return fin(o, 1, 3.4);
+    }
+  };
+
+  // ───────── 말랑이와 연출 ─────────
+  const ETC = {
+    squish: v => { const o = mk(.24); squelch(o, 0, .2, X(900, 1500), X(260, 420), 1); thump(o, 0, 190, 95, .03, .04, .5); return fin(o, .5, 1.3); },
+    pop: v => { // 뽁! 하고 껍질에서 빠져나오는 소리
+      const o = mk(.5); let p = 0;
+      for (let i = 0; i < .11 * SR; i++) { const u = i / (.11 * SR); p += TAU * (210 + 1050 * u * u) / SR; o[i] = Math.sin(p) * 1.2 * Math.min(1, u * 12) * Math.min(1, (1 - u) * 9); }
+      squelch(o, .03, .26, 1700, 420, .9); thump(o, .1, 520, 150, .02, .035, .9); click(o, .1, .7, 2600);
+      return fin(o, .8, 1.4);
+    },
+    boing: v => { const o = mk(.3); let p = 0; const b = [1, 1.2, .88][v % 3]; for (let i = 0; i < o.length; i++) { const u = i / o.length; p += TAU * b * (300 + 190 * Math.sin(u * 26) * Math.exp(-u * 3) + 160 * u) / SR; o[i] = Math.sin(p + .4 * Math.sin(p * 2)) * Math.exp(-u * 4.5) * Math.min(1, u * 40); } return fin(o, .38, 1.2); },
+    poke: v => { const o = mk(.08); thump(o, 0, 620 + v * 70, 380, .01, .013, .8); grain(o, 0, 2600, .002, .6); return fin(o, .3, 1); },
+    crit: v => { const o = mk(.7); click(o, 0, 1.6, 7800); thump(o, 0, 230, 52, .025, .09, .9, 1.6); crunch(o, 0, { n: 20, dur: .05, lo: 2400, hi: 9000, amp: .8 }); modal(o, .004, [[2093, .09, .4], [3136, .12, .4], [4186, .15, .35], [6272, .1, .25]], .8); noise(o, 0, .2, { d: .03, type: 'hp', f0: 4200, q: .8, amp: .6 }); return fin(o, .8, 1.7); },
+    sub: () => { const o = mk(.9); thump(o, 0, 105, 31, .06, .22, 1.4, 1.6); return fin(o, .95, 1.5); },
+    land: () => { const o = mk(.3); thump(o, 0, 170, 70, .02, .05, 1.2, 1.3); noise(o, 0, .1, { d: .018, type: 'lp', f0: 1800, f1: 400, q: .7, amp: .7 }); click(o, 0, .3, 2200); return fin(o, .6, 1.3); },
+    whoosh: v => { const o = mk(.2); noise(o, 0, .19, { a: .07, d: .035, f0: 420, f1: 1900 + v * 260, glide: .07, q: 1.3, amp: 1 }); return fin(o, .3, 1); },
+    coin: () => { const o = mk(.26); modal(o, 0, [[1046.5, .05, .7], [2093, .07, .5], [3139, .03, .25], [5240, .015, .15]], .8); grain(o, 0, 5200, .001, .4); return fin(o, .3, 1); },
+    buy: () => { const o = mk(.5); [[0, 659.3], [.06, 880], [.12, 1318.5]].forEach(([t, f]) => modal(o, t, [[f, .09, .7], [f * 2, .05, .35], [f * 4.1, .02, .25]], .7)); thump(o, 0, 240, 130, .02, .03, .7); click(o, 0, .5, 3200); return fin(o, .5, 1.2); },
+    unlock: () => { const o = mk(1.1); [[0, 523.3], [.08, 659.3], [.16, 784], [.24, 1046.5], [.24, 1318.5]].forEach(([t, f]) => modal(o, t, [[f, .2, .6], [f * 2, .12, .35], [f * 3, .06, .2], [f * 5.4, .02, .15]], .6)); thump(o, .24, 160, 62, .03, .09, 1); return fin(o, .6, 1.3); },
+    deny: () => { const o = mk(.16); thump(o, 0, 190, 150, .05, .03, 1, 2.5); thump(o, .07, 150, 120, .05, .03, 1, 2.5); return fin(o, .34, 1.2); },
+    tab: () => { const o = mk(.05); grain(o, 0, 1900, .004, 1); thump(o, 0, 520, 380, .01, .006, .5); return fin(o, .26, 1); },
+    found: () => { const o = mk(1.9); [[0, 784], [.1, 784], [.2, 784], [.3, 1046.5], [.48, 932.3], [.64, 1046.5], [.64, 1318.5], [.64, 1568]].forEach(([t, f]) => modal(o, t, [[f, t > .6 ? .4 : .1, .6], [f * 2.003, t > .6 ? .25 : .07, .4], [f * 3, .08, .25], [f * 6.2, .02, .12]], .5)); return fin(o, .55, 1.3); },
+    fever: () => { const o = mk(1.5); noise(o, 0, .5, { a: .4, d: .05, f0: 500, f1: 8000, glide: .3, q: 1.5, amp: .6 }); [523.3, 659.3, 784, 1046.5, 1318.5, 1568].forEach((f, i) => modal(o, i * .07, [[f, .12, .5], [f * 2, .1, .35], [f * 3, .05, .2]], .5)); [523.3, 784, 1046.5, 1318.5].forEach(f => modal(o, .46, [[f, .4, .5], [f * 2, .22, .35]], .5)); thump(o, .46, 150, 42, .05, .2, 1.6, 2); click(o, .46, 1, 6000); return fin(o, .75, 1.6); },
+    boss: () => { const o = mk(1.3); [0, .22, .44].forEach((t, i) => { thump(o, t, 130, 40, .03, .16, 1.3 + i * .3, 2); noise(o, t, .2, { d: .03, type: 'lp', f0: 2400, f1: 200, q: .7, amp: .8 }); }); return fin(o, .8, 1.8); },
+    melt: () => { const o = mk(1.9); noise(o, 0, 1.8, { a: .5, d: .5, f0: 2600, f1: 240, glide: .5, q: 2.2, amp: .8, am: .5, amHz: 9 }); for (let i = 0; i < 46; i++) { const t = rnd() * 1.4; bubble(o, t, X(180, 900), X(.01, .03), .6 * R(.3, 1), 2.1); } [261.6, 392, 523.3, 659.3].forEach((f, i) => modal(o, .9 + i * .09, [[f, .4, .4], [f * 2, .2, .2]], .6)); return fin(o, .7, 1.4); }
+  };
+
+  // ───────── 배경음: 장난감 가게 오르골, 여덟 마디 ─────────
+  function bgm() {
+    const sr = 22050, spb = 60 / 104, len = Math.round(32 * spb * sr), o = new Float32Array(len), hz = m => 440 * Math.pow(2, (m - 69) / 12), steps = [];
+    const put = (b, d, fn) => steps.push(() => { const n0 = Math.round(b * spb * sr), N = d * sr | 0; for (let i = 0; i < N; i++) o[(n0 + i) % len] += fn(i / sr); });
+    const box = (b, m, a) => put(b, 1.3, t => a * Math.exp(-t / .3) * Math.min(1, t * 400) * (Math.sin(TAU * hz(m) * t) + .35 * Math.exp(-t / .09) * Math.sin(TAU * hz(m) * 4.02 * t) + .18 * Math.sin(TAU * hz(m) * 2 * t)));
+    const bass = (b, m, d, a) => put(b, d, t => { const p = hz(m) * t % 1, tri = 4 * Math.abs(p - .5) - 1; return a * tri * Math.min(1, t * 200) * Math.min(1, (d - t) * 30) * (.6 + .4 * Math.exp(-t / .2)); });
+    const pluck = (b, m, a) => put(b, .5, t => a * Math.exp(-t / .1) * Math.min(1, t * 500) * ((hz(m) * t % 1 < .25 ? 1 : -.33)));
+    const chords = [[48, 64, 67, 71], [45, 64, 67, 72], [50, 65, 69, 72], [43, 62, 65, 71], [48, 64, 67, 71], [52, 62, 67, 71], [53, 64, 69, 72], [43, 65, 69, 74]];
+    const mel = [[0, 79], [.5, 76], [1, 79], [2, 84], [3, 83], [3.5, 79], [4, 81], [4.5, 79], [5, 76], [6, 72], [7, 74], [7.5, 76], [8, 77], [8.5, 76], [9, 74], [10, 81], [11, 79], [11.5, 77], [12, 79], [13, 74], [14, 71], [14.5, 74], [15, 79],
+    [16, 84], [16.5, 83], [17, 79], [18, 76], [19, 79], [20, 83], [20.5, 79], [21, 76], [22, 74], [22.5, 76], [23, 79], [24, 81], [25, 84], [25.5, 86], [26, 88], [27, 86], [27.5, 84], [28, 83], [29, 79], [30, 81], [30.5, 83], [31, 79]];
+    chords.forEach((c, i) => {
+      const b = i * 4; bass(b, c[0] - 12 < 36 ? c[0] : c[0] - 12, spb * 1.3, .2); bass(b + 1.5, c[0], spb * .4, .13); bass(b + 2, c[0] - 12 < 36 ? c[0] : c[0] - 12, spb * .9, .18); bass(b + 3.5, c[0] + 7, spb * .4, .12);
+      for (const s of [.5, 1.5, 2.5, 3.5]) c.slice(1).forEach(m => pluck(b + s, m, .028));
+      for (let s = 0; s < 8; s++) put(b + s / 2, .05, t => (rnd() * 2 - 1) * (s % 2 ? .05 : .022) * Math.exp(-t / .012));
+      for (const s of [0, 2]) put(b + s, .16, t => .22 * Math.exp(-t / .05) * Math.sin(TAU * (48 * t + 3.2 * (1 - Math.exp(-t / .03)))));
+      for (const s of [1, 3]) put(b + s, .1, t => .08 * Math.exp(-t / .03) * (rnd() * 2 - 1 + Math.sin(TAU * 1900 * t)));
+    });
+    mel.forEach(([b, m]) => box(b, m, .15));
+    steps.push(() => { let m = 0, l = 0; for (let i = 0; i < len; i++) { l += (o[i] - l) * .62; o[i] = l; m = Math.max(m, Math.abs(l)); } for (let i = 0; i < len; i++) o[i] *= .8 / m; });
+    return { data: o, sr, steps };
+  }
+  // 짧은 방 울림 (두 채널)
+  function room() { const n = SR * .55 | 0, ch = [new Float32Array(n), new Float32Array(n)]; for (const c of ch) { let l = 0; for (let i = 0; i < n; i++) { const t = i / SR; l += ((rnd() * 2 - 1) - l) * (.5 - .35 * t / .55); c[i] = l * Math.exp(-t / .1) * (t < .008 ? .2 : 1); } for (const d of [.011, .017, .023, .031]) c[(d + rnd() * .004) * SR | 0] += .7; } return ch; }
+
+  const MATS = ['wax', 'choco', 'sugar', 'ice', 'ceramic', 'rock'];
+  // 만들 목록: 이름, 변주 수, 만드는 함수
+  const jobs = [];
+  const VAR = { finger: 4, pyong: 4, paw: 4, meow: 3, bat: 4, katana: 3, cut: 3, pan: 4, fuse: 1, dynamite: 2, saw: 5, rev: 1, fall: 1, anvil: 3, bbgun: 6, zap: 1, thunder: 2, roar: 1, meteor: 2, squish: 5, pop: 2, boing: 3, poke: 4, whoosh: 3 };
+  const add = (name, n, fn) => { for (let v = 0; v < n; v++) jobs.push([name, v, () => fn(v)]); };
+  for (const k of ['finger', 'squish', 'poke', 'pop', 'crit', 'sub', 'land', 'boing', 'coin', 'tab', 'buy', 'deny', 'unlock', 'pyong', 'paw', 'meow', 'bat', 'whoosh', 'pan', 'katana', 'cut', 'found', 'fever', 'boss', 'fuse', 'dynamite', 'saw', 'rev', 'fall', 'anvil', 'bbgun', 'zap', 'thunder', 'roar', 'meteor', 'melt']) add(k, VAR[k] || 1, WPN[k] || ETC[k]);
+  const matJobs = m => { const j = []; [5, 5, 3].forEach((n, lv) => { for (let v = 0; v < n; v++) j.push([m + lv, v, () => MAT[m](lv)]); }); for (let v = 0; v < 6; v++) j.push([m + 'T', v, () => { const o = mk(.2); TICK[m](o); return fin(o, .4, 1); }]); return j; };
+  return { SR, jobs, matJobs, MATS, bgm, room };
+})();
+
+// ───────── 재생기 ─────────
+const Sfx = (() => {
+  const raw = {}, buf = {}, rr = {}; let ctx, bus, wet, comp, out, music, musicSrc, musicLp, live = 0;
+  const vol = { sfx: .9, bgm: .35 };
+  const done = new Set();
+  const run = ([n, v, f]) => { (raw[n] = raw[n] || [])[v] = f(); };
+  // 첫 탭 전에 미리 구워 둔다. 화면이 멈추지 않게 조금씩
+  let queue = [...Synth.matJobs('wax').slice(0, 13), ...Synth.jobs, ...Synth.matJobs('wax').slice(13)];
+  const need = m => { if (!done.has(m)) { done.add(m); if (m !== 'wax') queue.unshift(...Synth.matJobs(m)); } };
+  let tune = null;
+  function pump(ms = 6) {
+    const t = performance.now(); while (queue.length && performance.now() - t < ms) run(queue.shift());
+    if (!queue.length && ctx && vol.bgm > 0 && !musicSrc) { if (!tune) tune = Synth.bgm(); while (tune.steps.length && performance.now() - t < ms) tune.steps.shift()(); if (!tune.steps.length) startMusic(); }
+  }
+  function init() {
+    if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => { }); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    ctx = new AC({ latencyHint: 'interactive' });
+    bus = ctx.createGain(); wet = ctx.createGain(); wet.gain.value = .2; comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -13; comp.ratio.value = 4.5; comp.attack.value = .003; comp.release.value = .11; comp.knee.value = 8;
+    const sh = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); } sh.curve = cv;
+    const conv = ctx.createConvolver(), r = Synth.room(), ir = ctx.createBuffer(2, r[0].length, Synth.SR); r.forEach((c, i) => ir.copyToChannel(c, i)); conv.buffer = ir;
+    out = ctx.createGain(); bus.connect(comp); bus.connect(wet); wet.connect(conv); conv.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
+    music = ctx.createGain(); musicLp = ctx.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 5200; musicLp.connect(music); music.connect(ctx.destination);
+    setVol(); ctx.resume().catch(() => { });
+  }
+  function startMusic() {
+    if (musicSrc || !ctx) return;
+    const { data, sr } = tune, b = ctx.createBuffer(1, data.length, sr); b.copyToChannel(data, 0);
+    musicSrc = ctx.createBufferSource(); musicSrc.buffer = b; musicSrc.loop = true; musicSrc.connect(musicLp); musicSrc.start();
+  }
+  function setVol() { if (!ctx) return; bus.gain.setTargetAtTime(vol.sfx * 1.05, ctx.currentTime, .02); music.gain.setTargetAtTime(vol.bgm * .5, ctx.currentTime, .05); }
+  function play(name, { g = 1, rate = 1, pan = 0, at = 0, jit = .04 } = {}) {
+    if (!ctx || vol.sfx <= 0 || ctx.state === 'closed') return;
+    if (live > 40 && g < .5) return;
+    if (!raw[name] || !raw[name].length) { const i = queue.findIndex(j => j[0] === name); if (i < 0) return; run(queue.splice(i, 1)[0]); }
+    const list = raw[name], n = list.length; let v = (Math.random() * n) | 0; if (n > 1 && v === rr[name]) v = (v + 1) % n; rr[name] = v;
+    let d = list[v]; if (!d) { d = list.find(Boolean); v = list.indexOf(d); }
+    const id = name + v; let b = buf[id]; if (!b) { b = buf[id] = ctx.createBuffer(1, d.length, Synth.SR); b.copyToChannel(d, 0); }
+    const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jit); a.gain.value = g * (1 - Math.random() * .08);
+    s.connect(a); let tail = a; if (ctx.createStereoPanner && pan) { tail = ctx.createStereoPanner(); tail.pan.value = Math.max(-.8, Math.min(.8, pan)); a.connect(tail); } tail.connect(bus);
+    live++; s.onended = () => { live--; }; s.start(ctx.currentTime + at); return s;
+  }
+  // 큰 타격 순간 배경음을 눌러 줘서 더 세게 들리게 한다
+  function duck(amount, t = .25) { if (!ctx) return; const g = music.gain, n = ctx.currentTime, v = vol.bgm * .5; g.cancelScheduledValues(n); g.setTargetAtTime(v * (1 - amount), n, .006); g.setTargetAtTime(v, n + t * .4, t); }
+  function fever(on) { if (!ctx) return; if (musicSrc) musicSrc.playbackRate.setTargetAtTime(on ? 1.19 : 1, ctx.currentTime, .15); musicLp.frequency.setTargetAtTime(on ? 11000 : 5200, ctx.currentTime, .1); }
+  return { init, play, duck, fever, need, pump, vol, setVol, sleep(on) { if (ctx) on ? ctx.suspend() : ctx.resume(); }, get on() { return !!ctx; } };
+})();
+if (typeof module !== 'undefined') module.exports = { Synth };

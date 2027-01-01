@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>왁뿌볼 부수기</title>
+<meta name="claude:search" content="왁스 코팅을 깨는 촉감 장난감 왁뿌볼을 여러 무기로 때려 부수는 도트 인크리멘탈(클리커) 게임. 손가락, 뿅망치, 카타나, 프라이팬, 운석 같은 무기 열두 가지를 사고 강화하며, 껍질 속 말랑이를 구출해 조수로 쓴다. 청록색 벽의 장난감 가게 화면에 노란 상점 목록이 붙어 있고, 타격음은 모두 합성음이다.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <h1 id="logo"><span>때릴 때마다 파삭,<br>속에는 말랑이</span></h1>
+  <main id="stage" aria-label="왁뿌볼 작업대. 눌러서 때리기">
+    <canvas id="view"></canvas>
+    <div class="top">
+      <div class="purse">
+        <div><span id="gicon"></span><span id="gold">0</span></div>
+        <div id="heat" hidden><span id="hicon"></span><span id="heatn">0</span></div>
+        <span id="dps"></span>
+      </div>
+      <button type="button" id="gear" aria-label="설정"><span id="gearic"></span></button>
+    </div>
+    <div class="goal">
+      <div class="name"><button type="button" id="prev" aria-label="이전 단계"></button><b id="stname">1단계 왁스</b><button type="button" id="nextst" aria-label="다음 단계"></button></div>
+      <div id="pips"></div>
+      <div class="hpbar"><i id="hplag"></i><i id="hp"></i><span id="hpn"></span></div>
+      <div id="weak"></div>
+    </div>
+    <div id="combo"><strong id="combon">0</strong> 콤보<span id="combob"></span></div>
+    <div id="hint" role="status"></div>
+    <div id="toast" role="status"></div>
+    <div id="fever"><i id="feverbar"></i><span>피버</span></div>
+  </main>
+  <nav id="bar" aria-label="무기 고르기"></nav>
+  <section id="shop" aria-label="가게">
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" data-t="weapon" id="tab-weapon"><span id="t-weapon"></span><span>무기</span></button>
+      <button type="button" role="tab" data-t="up" id="tab-up"><span id="t-up"></span><span>강화</span></button>
+      <button type="button" role="tab" data-t="squish" id="tab-squish"><span id="t-squish"></span><span>말랑이</span></button>
+      <button type="button" role="tab" data-t="melt" id="tab-melt"><span id="t-melt"></span><span>녹이기</span></button>
+    </div>
+    <div id="bulk"><span>한 번에 살 개수</span><button type="button" data-n="1" class="on" aria-pressed="true">1</button><button type="button" data-n="10" aria-pressed="false">10</button><button type="button" data-n="max" aria-pressed="false">최대</button></div>
+    <div id="list"></div>
+  </section>
+</div>
+
+<dialog id="opt" aria-labelledby="opth">
+  <h2 id="opth">설정</h2>
+  <label>타격음<input type="range" id="vsfx" min="0" max="100"></label>
+  <label>배경음<input type="range" id="vbgm" min="0" max="100"></label>
+  <label>화면 흔들림<input type="range" id="vshake" min="0" max="150"></label>
+  <label>진동<input type="checkbox" id="vvib"></label>
+  <p id="stats"></p>
+  <textarea id="code" aria-label="세이브 코드" placeholder="세이브 코드" spellcheck="false"></textarea>
+  <div class="btns"><button type="button" id="copy">코드 복사</button><button type="button" id="paste">코드 불러오기</button></div>
+  <div class="btns"><button type="button" class="quiet" id="reset">처음부터 다시</button><claude-share hidden><button type="button" class="quiet">공유</button></claude-share></div>
+  <p id="optmsg" role="status"></p>
+  <button type="button" class="big" id="optx">돌아가기</button>
+</dialog>
+<dialog id="off" aria-labelledby="offh">
+  <h2 id="offh">다녀오셨어요?</h2>
+  <span id="offt"></span><strong id="offn"></strong>
+  <button type="button" class="big" id="offx">받기</button>
+</dialog>
+
+<script src="art.js"></script>
+<script src="sfx.js"></script>
+<script src="data.js"></script>
+<script src="ball.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
