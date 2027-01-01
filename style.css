@@ -1,5 +1,5 @@
-@font-face { font-family: Gal; src: url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2) format('woff2'); font-display: swap; }
-@font-face { font-family: GalB; src: url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: Gal; src: url(fonts/Galmuri14.woff2) format('woff2'), url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri14.woff2) format('woff2'); font-display: swap; }
+@font-face { font-family: GalB; src: url(fonts/Galmuri11-Bold.woff2) format('woff2'), url(https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/Galmuri11-Bold.woff2) format('woff2'); font-display: swap; }
 :root { color-scheme: light; --ink: #2a1830; --butter: #ffd451; --card: #fff3c4; --teal: #17484a; --pink: #d6245a; --soft: #6b4a4f; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }

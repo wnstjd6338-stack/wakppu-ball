@@ -24,4 +24,10 @@
 | `data.js` | 무기, 재질, 말랑이, 강화 값과 밸런스 공식 |
 | `game.js` | 타격 처리, 연출, 상점, 저장 |
 
-메뉴 글꼴은 [갈무리](https://github.com/quiple/galmuri)(SIL OFL 1.1)를 CDN에서 불러옵니다.
+메뉴 글꼴은 [갈무리](https://github.com/quiple/galmuri)(SIL OFL 1.1)이고, 라이선스는 `fonts/OFL.md`에 있습니다.
+
+## 안드로이드 앱
+
+`android/build.sh`를 돌리면 인터넷 없이 되는 APK가 `android/out/`에 생깁니다.
+우분투에서 `apt install aapt apksigner zipalign dalvik-exchange libandroid-23-java openjdk-21-jdk`만 있으면 됩니다.
+서명 키(`android/wakppu.keystore`)는 저장소에 올리지 않습니다. 같은 키로 서명해야 기존 앱 위에 덮어 설치할 수 있습니다.
