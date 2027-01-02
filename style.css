@@ -10,6 +10,7 @@ button:disabled { cursor: default; }
 #shop :focus-visible, dialog :focus-visible { outline-color: var(--ink); }
 [hidden] { display: none !important; }
 .px, #view { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
+img { pointer-events: none; }
 b, strong, h1, h2 { font-family: GalB, Gal, sans-serif; font-weight: 400; }
 
 /* 무대가 화면을 다 쓰고, 특성 창은 단추를 눌렀을 때만 열린다 */
@@ -43,7 +44,7 @@ b, strong, h1, h2 { font-family: GalB, Gal, sans-serif; font-weight: 400; }
 #pips .on { background: #ffe05c; }
 #pips .now { background: #ff7f9f; }
 .hpbar { position: relative; height: 18px; background: #4b2c4c; box-shadow: 0 0 0 3px var(--ink); margin: 0 3px; }
-.hpbar i { position: absolute; inset: 0 auto 0 0; background: #fff; }
+.hpbar i { position: absolute; inset: 0; background: #fff; transform-origin: 0 0; }
 .hpbar #hp { background: linear-gradient(#ff8fae 0 35%, #ef3e6d 35% 75%, #b82553 75%); }
 .hpbar span { position: absolute; inset: 0; font: 13px/18px GalB, Gal, sans-serif; text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); }
 #weak { display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; padding: 3px 9px; background: var(--ink); color: #fff; font-size: 13px; }
@@ -53,7 +54,7 @@ b, strong, h1, h2 { font-family: GalB, Gal, sans-serif; font-weight: 400; }
 #combo strong { font-size: 30px; line-height: 1; color: #ffe05c; }
 #combob { display: block; font-size: 13px; }
 #fever { position: absolute; inset: auto 0 0; height: 16px; background: var(--ink); color: #fff; }
-#fever i { position: absolute; inset: 3px auto 3px 0; background: #ffb52e; }
+#fever i { position: absolute; inset: 3px 0; background: #ffb52e; transform: scaleX(0); transform-origin: 0 0; }
 #fever span { position: relative; display: block; text-align: center; font: 13px/16px GalB, Gal, sans-serif; text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); }
 #fever.hot i { background: #ff5060; }
 #toast { z-index: 4; justify-self: center; align-self: end; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; background: var(--butter); padding: 9px 14px; box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px #2a183066; opacity: 0; pointer-events: none; width: max-content; max-width: 88%; }

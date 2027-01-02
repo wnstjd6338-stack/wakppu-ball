@@ -3210,6 +3210,10 @@ const DIGIT = {
 
 const Art = (() => {
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  // 색 이름을 픽셀 값으로. 맨 윗자리가 불투명한 정도다
+  const inks = new Map(), ink = s => { let v = inks.get(s); if (v === undefined) { const m = s[0] === '#' ? (s.length < 5 ? [1, 2, 3].map(i => s[i] + s[i]) : [1, 3, 5].map(i => s.slice(i, i + 2))).map(x => parseInt(x, 16)) : s.match(/[\d.]+/g).map(Number); inks.set(s, v = (Math.round((m.length > 3 ? m[3] : 1) * 255) << 24 | m[2] << 16 | m[1] << 8 | m[0]) >>> 0); } return v; };
+  // 픽셀 배열로 캔버스를 만든다. 도화지(paper)가 쓸 수 있게 배열도 붙여 둔다
+  const make = (w, h, px) => { const c = cv(w, h), g = c.getContext('2d'), im = g.createImageData(w, h); new Uint32Array(im.data.buffer).set(px); g.putImageData(im, 0, 0); c.px = px; return c; };
   const rows = s => s.replace(/^\n/, '').split('\n');
   const cache = {};
   const NIGHT = (ch, ramp) => { const n = parseInt((PAL[ch] || '#000000').slice(1), 16), l = ((n >> 16) * .3 + (n >> 8 & 255) * .59 + (n & 255) * .11) / 255; return ramp[Math.min(4, l * 5.2 | 0)]; };
@@ -3225,32 +3229,32 @@ const Art = (() => {
   function sprite(name, swap) {
     const id = name + (swap ? ':' + swap : '');
     if (cache[id]) return cache[id];
-    const r = rows(ART[name]), w = Math.max(...r.map(x => x.length)), c = cv(w, r.length), g = c.getContext('2d');
+    const r = rows(ART[name]), w = Math.max(...r.map(x => x.length)), px = new Uint32Array(w * r.length);
     const col = typeof swap === 'string' && SWAP[swap] ? SWAP[swap] : (swap ? () => swap : ch => PAL[ch]);
-    r.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] !== '.') { g.fillStyle = col(l[x]) || '#f0f'; g.fillRect(x, y, 1, 1); } });
-    return cache[id] = c;
+    r.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] !== '.') px[y * w + x] = ink(col(l[x]) || '#f0f'); });
+    return cache[id] = make(w, r.length, px);
   }
   // 두 배로 키우되 계단을 다시 다듬어(EPX) 픽셀 크기는 그대로 유지한다
   function epx(s) {
-    const w = s.width, h = s.height, a = new Uint32Array(s.getContext('2d').getImageData(0, 0, w, h).data.buffer), c = cv(w * 2, h * 2), g = c.getContext('2d'), im = g.createImageData(w * 2, h * 2), o = new Uint32Array(im.data.buffer), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : a[y * w + x];
+    const w = s.width, h = s.height, a = s.px, o = new Uint32Array(w * h * 4), at = (x, y) => x < 0 || y < 0 || x >= w || y >= h ? 0 : a[y * w + x];
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const P = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1), i = y * 2 * w * 2 + x * 2; o[i] = C === A && C !== D && A !== B ? A : P; o[i + 1] = A === B && A !== C && B !== D ? B : P; o[i + w * 2] = D === C && D !== B && C !== A ? C : P; o[i + w * 2 + 1] = B === D && B !== A && D !== C ? D : P; }
-    g.putImageData(im, 0, 0); return c;
+    return make(w * 2, h * 2, o);
   }
   const big = (name, swap) => { const id = 'B' + name + (swap || ''); return cache[id] || (cache[id] = epx(sprite(name, swap))); };
   const huge = (name, swap) => { const id = 'H' + name + (swap || ''); return cache[id] || (cache[id] = epx(big(name, swap))); }; // 네 배
   // 초월한 무기의 빛 테두리: 실루엣을 사방으로 한 칸씩 밀어 깔고 그 위에 본 그림. 그래서 가로세로 1픽셀씩 밀린다
   function glow(name, col, XL) {
     const id = 'G' + (XL ? 'B' : '') + name + col; if (cache[id]) return cache[id];
-    const a = XL ? big(name) : sprite(name), b = XL ? big(name, col) : sprite(name, col), c = cv(a.width + 2, a.height + 2), g = c.getContext('2d');
-    for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]]) g.drawImage(b, x, y); g.drawImage(a, 1, 1); return cache[id] = c;
+    const a = XL ? big(name) : sprite(name), b = XL ? big(name, col) : sprite(name, col), c = paper(a.width + 2, a.height + 2);
+    for (const [x, y] of [[0, 1], [2, 1], [1, 0], [1, 2]]) c.drawImage(b, x, y); c.drawImage(a, 1, 1); return cache[id] = make(c.width, c.height, c.px);
   }
   // 글자 도트에 외곽선을 둘러 스프라이트로 굽는다
   function bake(cells, w, h, top, low, edge) {
-    const c = cv(w + 4, h + 5), g = c.getContext('2d');
+    const g = paper(w + 4, h + 5);
     g.fillStyle = edge;
     for (const [x, y] of cells) g.fillRect(x, y, 5, 6);
     for (const [x, y] of cells) { g.fillStyle = y < h * .55 ? top : low; g.fillRect(x + 2, y + 2, 1, 1); }
-    return c;
+    return make(g.width, g.height, g.px);
   }
   function word(text, top = '#fff', low = PAL.y, edge = PAL.k) {
     const id = 'w' + text + top + low + edge;
@@ -3264,8 +3268,9 @@ const Art = (() => {
     }
     return cache[id] = bake(cells, x0 - 2, H, top, low, edge);
   }
-  const numCache = new Map();
-  function num(text, top = '#fff', low = '#fff', edge = PAL.k) {
+  // 피해 숫자. 맞을 때마다 새로 만들므로 캔버스 없이 픽셀만 만든다
+  const numCache = new Map(), numbers = new Map(), num = text => { let c = numbers.get(text); if (!c) { const d = digits(text); numbers.set(text, c = make(d.width, d.height, d.px)); } return c; };
+  function digits(text, top = '#fff', low = '#fff', edge = PAL.k) {
     const id = text + top + low + edge;
     if (numCache.has(id)) return numCache.get(id);
     const cells = []; let x0 = 0;
@@ -3274,20 +3279,89 @@ const Art = (() => {
       r.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === '#') cells.push([x0 + x, y]); });
       x0 += r[0].length + 1;
     }
-    const w = x0 - 1, c = cv(w + 2, 11), g = c.getContext('2d');
-    g.fillStyle = edge; for (const [x, y] of cells) g.fillRect(x, y, 3, 3);
-    for (const [x, y] of cells) { g.fillStyle = y < 4 ? top : low; g.fillRect(x + 1, y + 1, 1, 1); }
+    const w = x0 + 1, px = new Uint32Array(w * 11), c = { width: w, height: 11, px }, e = ink(edge), a = ink(top), b = ink(low);
+    for (const [x, y] of cells) for (let i = y * w + x, j = 0; j < 3; j++, i += w) px[i] = px[i + 1] = px[i + 2] = e;
+    for (const [x, y] of cells) px[(y + 1) * w + x + 1] = y < 4 ? a : b;
     if (numCache.size > 260) numCache.delete(numCache.keys().next().value);
     numCache.set(id, c);
     return c;
   }
-  // HTML 쪽 아이콘: 정수 배율로 확대해 그린다
-  function icon(name, scale = 2, swap) {
-    const s = sprite(name, swap), c = cv(s.width, s.height);
-    c.getContext('2d').drawImage(s, 0, 0);
-    c.className = 'px'; c.style.width = s.width * scale + 'px'; c.style.height = s.height * scale + 'px';
-    return c;
-  }
+  // HTML 쪽 아이콘: 정수 배율로 확대해 그린다. 캔버스는 놓는 족족 따로 합성되는 층이 되어서(별을 많이 달면 백 층이 넘었다) 보통 그림으로 바꿔서 놓는다
+  const stills = new Map(), still = (s, scale) => {
+    let m = stills.get(s); if (!m) { m = new Image(); m.src = s.toDataURL(); m.alt = ''; m.className = 'px'; m.decoding = 'sync'; m.draggable = false; stills.set(s, m); }
+    const i = m.cloneNode(); i.style.width = s.width * scale + 'px'; i.style.height = s.height * scale + 'px'; return i;
+  };
+  const icon = (name, scale = 2, swap) => still(sprite(name, swap), scale);
   const grid = name => rows(ART[name]);
-  return { sprite, big, huge, glow, word, num, icon, grid, cv };
+
+  // ───────── 도화지 ─────────
+  // 무대는 캔버스 명령으로 그리지 않고, 메모리에 픽셀을 찍은 다음 다 된 한 장만 캔버스에 올린다(show).
+  // 타격이 몰리면 한 프레임에 네모 수천 개와 그림 이백 장이 나가는데, 폰에서는 그 명령을 보내는 일만으로 프레임이 밀리기 때문이다.
+  // 쓰는 법은 캔버스와 같고 게임이 쓰는 것만 있다. 좌표는 정수, 그림은 px 배열이 붙은 것만 받는다
+  function paper(W, H) {
+    const img = new ImageData(W, H), px = new Uint32Array(img.data.buffer), lo = new Int16Array(H).fill(9999), hi = new Int16Array(H).fill(-9999); let A = 1, B = 0, C = 0, D = 1, E = 0, F = 0, name = '', col = 0xff000000, al = 1;
+    const amt = c => al * (c >>> 24) / 255 * 128 + .5 | 0; // 섞는 정도. 128이면 그대로 덮는다
+    // 한 줄에서 i부터 e 앞까지 col로 칠한다
+    const span = (i, e, k) => {
+      if (k > 127) { if (e - i > 40) px.fill(col, i, e); else for (; i < e; i++) px[i] = col; return; }
+      const n = 128 - k, p = (col & 0xff00ff) * k + 0x400040, q = (col >>> 8 & 255) * k + 64; for (; i < e; i++) { const d = px[i]; px[i] = 0xff000000 | ((d & 0xff00ff) * n + p >>> 7 & 0xff00ff) | ((d >>> 8 & 255) * n + q >>> 7) << 8; }
+    };
+    const mix = (s, d, k) => 0xff000000 | ((s & 0xff00ff) * k + (d & 0xff00ff) * (128 - k) + 0x400040 >>> 7 & 0xff00ff) | ((s >>> 8 & 255) * k + (d >>> 8 & 255) * (128 - k) + 64 >>> 7) << 8;
+    return {
+      width: W, height: H, px,
+      set fillStyle(s) { if (s !== name) col = ink(name = s); }, set globalAlpha(v) { al = v; },
+      setTransform(a, b, c, d, e, f) { A = a; B = b; C = c; D = d; E = e; F = f; },
+      fillRect(x, y, w, h) { // 밀기만 한다. 돌려서 찍는 네모는 쓰지 않는다
+        x += E; y += F; let x1 = x + w, y1 = y + h; if (x < 0) x = 0; if (y < 0) y = 0; if (x1 > W) x1 = W; if (y1 > H) y1 = H; const k = amt(col); if (x < x1 && k) for (; y < y1; y++) span(y * W + x, y * W + x1, k);
+      },
+      // 굵기가 달라지는 선. 네모 붓을 끌고 간 자리와 같은 모양인데, 줄마다 양 끝만 재 두었다가 한 번씩만 칠한다
+      bar(x0, y0, x1, y1, th) {
+        const dx = x1 - x0, dy = y1 - y0, n = Math.max(Math.abs(dx), Math.abs(dy)) | 0, f = typeof th === 'function', k = amt(col); let a = H, b = 0; if (!k) return; x0 += E; y0 += F;
+        for (let i = 0; i <= n; i++) {
+          const t = i / (n || 1), w = f ? th(t) : th; if (!(w >= .6)) continue; const c = Math.ceil(w), x = Math.round(x0 + dx * t - w / 2), y = Math.round(y0 + dy * t - w / 2), e = Math.min(H, y + c); let r = Math.max(0, y); if (r < a) a = r; if (e > b) b = e;
+          for (; r < e; r++) { if (x < lo[r]) lo[r] = x; if (x + c > hi[r]) hi[r] = x + c; }
+        }
+        for (; a < b; a++) { const u = Math.max(0, lo[a]), v = Math.min(W, hi[a]); lo[a] = 9999; hi[a] = -9999; if (u < v) span(a * W + u, a * W + v, k); }
+      },
+      // 비스듬히 누운 둥근 선. 붓이 한 칸 움직일 때마다 새로 닿은 변만 칠한다. 늘 불투명하다
+      loop(x, y, rx, ry, th, n, a0, a1, tilt) {
+        const q = (a1 - a0) / n, cq = Math.cos(q), sq = Math.sin(q), ct = Math.cos(tilt), st = Math.sin(tilt); let c = Math.cos(a0), s = Math.sin(a0), lx = 1e9, ly = 0; x += E; y += F;
+        const dab = (X, Y, w, h) => { const x1 = Math.min(W, X + w), y1 = Math.min(H, Y + h); X = Math.max(0, X); for (Y = Math.max(0, Y); Y < y1; Y++) for (let i = Y * W + X, e = Y * W + x1; i < e; i++) px[i] = col; };
+        for (let i = 0; i <= n; i++) {
+          const u = c * rx, v = s * ry, X = Math.round(x + u * ct - v * st), Y = Math.round(y + u * st + v * ct), ox = X - lx, oy = Y - ly;
+          if (ox > 1 || ox < -1 || oy > 1 || oy < -1) dab(X, Y, th, th); else { if (ox) dab(ox > 0 ? X + th - 1 : X, Y, 1, th); if (oy) dab(X, oy > 0 ? Y + th - 1 : Y, th, 1); }
+          lx = X; ly = Y; const t = c * cq - s * sq; s = s * cq + c * sq; c = t;
+        }
+      },
+      drawImage(im, dx, dy) {
+        const s = im.px, w = im.width, h = im.height, k = al * 128 + .5 | 0; if (k < 1) return;
+        if (A === 1 && D === 1 && !B && !C) {
+          dx += E; dy += F; const x0 = Math.max(0, dx), x1 = Math.min(W, dx + w), y1 = Math.min(H, dy + h);
+          for (let y = Math.max(0, dy); y < y1; y++) for (let i = y * W + x0, e = y * W + x1, j = (y - dy) * w + x0 - dx; i < e; i++, j++) { const c = s[j]; if (c) px[i] = k > 127 ? c : mix(c, px[i], k); }
+          return;
+        }
+        // 돌리거나 뒤집거나 늘린 그림: 화면 픽셀마다 그림의 어느 픽셀인지 거꾸로 찾는다. u, v는 그림 속 자리(65536이 한 칸)
+        const q = A * D - B * C; if (Math.abs(q) < 1e-4) return; const bx = B * dx, bw = B * (dx + w), ey = D * dy, eh = D * (dy + h), y1 = Math.min(H, Math.ceil(F + Math.max(bx, bw) + Math.max(ey, eh))), du = Math.round(D / q * 65536), dv = Math.round(-B / q * 65536), uw = w * 65536, vh = h * 65536;
+        for (let y = Math.max(0, Math.floor(F + Math.min(bx, bw) + Math.min(ey, eh))); y < y1; y++) {
+          const rx = .5 - E, ry = y + .5 - F; let u = Math.floor(((D * rx - C * ry) / q - dx) * 65536), v = Math.floor(((A * ry - B * rx) / q - dy) * 65536), a = 0, b = W; // 이 줄에서 그림에 걸리는 구간만 찾는다
+          if (du > 0) { a = Math.max(a, Math.ceil(-u / du)); b = Math.min(b, Math.ceil((uw - u) / du)); } else if (du < 0) { a = Math.max(a, Math.floor((uw - u) / du) + 1); b = Math.min(b, Math.floor(-u / du) + 1); } else if (u < 0 || u >= uw) continue;
+          if (dv > 0) { a = Math.max(a, Math.ceil(-v / dv)); b = Math.min(b, Math.ceil((vh - v) / dv)); } else if (dv < 0) { a = Math.max(a, Math.floor((vh - v) / dv) + 1); b = Math.min(b, Math.floor(-v / dv) + 1); } else if (v < 0 || v >= vh) continue;
+          u = u + du * a | 0; v = v + dv * a | 0; for (let i = y * W + a, e = y * W + b; i < e; i++, u = u + du | 0, v = v + dv | 0) { const c = s[(v >> 16) * w + (u >> 16)]; if (c) px[i] = k > 127 ? c : mix(c, px[i], k); }
+        }
+      },
+      // 같은 크기의 배경을 (x, y)만큼 밀어 깐다. 옆에 빈 곳은 가장자리 색을 늘리고 위아래는 gap 색으로 채운다
+      back(im, x, y, gap) {
+        const s = im.px, n = W * H, k = y * W + x; if (!k) { px.set(s); return; } k > 0 ? px.set(s.subarray(0, n - k), k) : px.set(s.subarray(-k));
+        for (let r = Math.max(0, y); x && r < Math.min(H, H + y); r++) { const i = r * W, c = s[(r - y) * W + (x > 0 ? 0 : W - 1)]; x > 0 ? px.fill(c, i, i + x) : px.fill(c, i + W + x, i + W); }
+        if (y) px.fill(ink(gap), y > 0 ? 0 : n + y * W, y > 0 ? y * W : n);
+      },
+      // 피버 빛살. 각도표(0~255)를 o만큼 돌려서 두 색을 번갈아 벽에 섞는다
+      rays(a, h, o, c0, c1) {
+        const k = amt(0xff000000), n = 128 - k, [p0, q0, p1, q1] = [c0, c1].flatMap(c => [(ink(c) & 0xff00ff) * k + 0x400040, (ink(c) >>> 8 & 255) * k + 64]);
+        for (let y = Math.max(0, F); y < Math.min(H, h + F); y++) { const x1 = Math.min(W, W + E), j = (y - F) * W - E - y * W; for (let x = Math.max(0, E), i = y * W + x, e = y * W + x1; i < e; i++) { const d = px[i], t = (a[i + j] + o & 31) < 16; px[i] = 0xff000000 | ((d & 0xff00ff) * n + (t ? p0 : p1) >>> 7 & 0xff00ff) | ((d >>> 8 & 255) * n + (t ? q0 : q1) >>> 7) << 8; } }
+      },
+      show(c) { c.putImageData(img, 0, 0); }
+    };
+  }
+  return { sprite, big, huge, glow, word, num, digits, icon, still, grid, cv, paper };
 })();

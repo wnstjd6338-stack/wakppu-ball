@@ -1,6 +1,6 @@
 // 왁뿌상회 소리 공방. 모든 소리를 파형 한 샘플씩 계산해서 만든다 (녹음 파일 없음).
 // 한 번의 타격 = [무기 소리] + [껍질 재질 소리] + [드러난 말랑이 소리] + [저역 쿵] 을 겹친 것.
-const Synth = (() => {
+const makeSynth = () => {
   const SR = 44100, TAU = Math.PI * 2, SALT = 20289411;
   let seed = SALT;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -387,8 +387,10 @@ const Synth = (() => {
     let s = salt + v * 7919; for (const c of n) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const todo = tape = []; plant(s); try { f(); } finally { tape = null; }
     return todo.map((g, i) => () => { plant(s + (i + 1) * 104729); return g(); });
   };
-  return { SR, jobs, matJobs, starJobs, layers, MATS, bgm, room };
-})();
+  const job = (n, v) => jobs.find(j => j[0] === n && j[1] === v) || (STAR[n] ? [n, v, () => STAR[n](v)] : matJobs(n.slice(0, -1)).find(j => j[0] === n && j[1] === v));
+  return { SR, jobs, matJobs, starJobs, job, layers, MATS, bgm, room };
+};
+const Synth = makeSynth();
 
 // ───────── 재생기 ─────────
 const Sfx = (() => {
@@ -407,7 +409,26 @@ const Sfx = (() => {
     for (const n of k) rest ? spare.add(n) : spare.delete(n); queue = rest ? [...others, ...mine] : [...mine, ...others];
   };
   let tune = null;
+  // 소리는 따로 도는 일꾼(Worker)이 굽는다. 게임과 한 줄에서 구우면 소리 하나에 프레임이 몇 장씩 밀린다.
+  // lent는 맡긴 소리. 급한 것이 새치기할 수 있게 둘씩만 맡긴다. 일꾼을 못 쓰는 곳에서는(hand가 없으면) pump가 프레임 사이에 조금씩 굽는다
+  const lent = new Map(); let hand = null, since = 0, quiet = 0, heard = false;
+  const lend = (k, j) => { lent.set(k, j); hand.postMessage(j ? [j[0], j[1]] : []); };
+  function feed() {
+    if (!tune && !lent.has('bgm') && vol.bgm > 0 && (!queue.length || spare.has(queue[0][0]))) lend('bgm');
+    while (queue.length && lent.size < 2) { const j = queue.shift(); lend(j[0] + j[1], j); }
+  }
+  function fire() { hand.terminate(); hand = null; queue.unshift(...[...lent.values()].filter(Boolean)); lent.clear(); }
+  function hire() {
+    const url = URL.createObjectURL(new Blob([`const S = (${makeSynth})(); onmessage = ({ data: [n, v] }) => { let d, t; if (n) for (const f of S.layers(S.job(n, v))) d = f(); else { t = S.bgm(); t.steps.forEach(f => f()); d = t.data; } postMessage([n, v, d, t && t.sr], [d.buffer]); };`], { type: 'text/javascript' }));
+    hand = new Worker(url); since = performance.now(); hand.onerror = e => { e.preventDefault(); if (hand) fire(); };
+    hand.onmessage = ({ data: [n, v, d, sr] }) => { if (!heard) { heard = true; URL.revokeObjectURL(url); } if (n) { lent.delete(n + v); put(n, v, d); } else { lent.delete('bgm'); tune = { data: d, sr, steps: [] }; } if (hand) feed(); };
+    feed();
+  }
+  // 아직 안 구워진 소리 대신 낼 소리. 초월판은 기본판으로, 새 껍질은 왁스로
+  const kin = n => n.replace(/[XS]$/, '').replace(/^(choco|sugar|ice|ceramic|rock)(?=.$)/, 'wax');
   function pump(ms = 6, rest) {
+    if (hand && !heard) { const t = performance.now(); quiet += Math.min(100, t - since); since = t; if (quiet > 4000) fire(); } // 일꾼이 대답이 없다. 화면이 꺼져 있던 시간은 세지 않는다
+    if (hand) { feed(); if (ctx && vol.bgm > 0 && tune && !musicSrc) startMusic(); return; }
     const t = performance.now(), go = () => performance.now() - t < ms, hot = () => cur || queue.length && !spare.has(queue[0][0]); while (hot() && go()) step(); if (hot()) return;
     if (ctx && vol.bgm > 0 && !musicSrc) { if (!tune) tune = Synth.bgm(); while (tune.steps.length && go()) tune.steps.shift()(); if (!tune.steps.length) startMusic(); }
     else if (rest) while (queue.length && go()) step();
@@ -434,10 +455,16 @@ const Sfx = (() => {
     musicSrc = ctx.createBufferSource(); musicSrc.buffer = b; musicSrc.loop = true; musicSrc.connect(musicLp); musicSrc.start();
   }
   function setVol() { if (!ctx) return; bus.gain.setTargetAtTime(vol.sfx * 1.05, ctx.currentTime, .02); music.gain.setTargetAtTime(vol.bgm * .5, ctx.currentTime, .05); }
-  function play(name, { g = 1, rate = 1, pan = 0, at = 0, jit = .04, v: nth } = {}) {
+  function play(name, o = {}) {
+    const { g = 1, rate = 1, pan = 0, at = 0, jit = .04, v: nth } = o;
     if (!ctx || vol.sfx <= 0 || ctx.state === 'closed') return;
     if (live > 40 && g < .5 || live > 8 && ctx.state !== 'running') return;
-    if (!raw[name] || !raw[name].length) { if (cur && cur.n === name) while (cur) step(); else { const i = queue.findIndex(j => j[0] === name); if (i < 0) return; run(queue.splice(i, 1)[0]); } }
+    if (!raw[name] || !raw[name].length) {
+      if (cur && cur.n === name) while (cur) step(); else {
+        const i = queue.findIndex(j => j[0] === name), j = i < 0 ? [...lent.values()].find(j => j && j[0] === name) : queue.splice(i, 1)[0], q = kin(name); if (!j) return;
+        if (hand && q !== name && raw[q] && raw[q].length) { if (i >= 0) queue.unshift(j); return play(q, { ...o, v: undefined }); } run(j); // 일꾼이 곧 가져오니 이번만 비슷한 소리로 낸다
+      }
+    }
     const list = raw[name], n = list.length; let v = (Math.random() * n) | 0; if (n > 1 && v === rr[name]) v = (v + 1) % n; if (nth !== undefined) v = nth % n; rr[name] = v;
     let d = list[v]; if (!d) { d = list.find(Boolean); v = list.indexOf(d); }
     const id = name + v; let b = buf[id]; if (!b) { b = buf[id] = ctx.createBuffer(1, d.length, Synth.SR); b.copyToChannel(d, 0); }
@@ -451,6 +478,7 @@ const Sfx = (() => {
   const sleep = on => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => { }); };
   // 소리는 덤이다. 어떤 기기에서 무슨 오류가 나도 게임 진행까지 막지 않는다
   let told = false; const safe = f => (...a) => { try { return f(...a); } catch (e) { if (!told) { told = true; console.warn('소리 오류', e); } } };
-  return { init: safe(init), play: safe(play), duck: safe(duck), fever: safe(fever), need, want, pump: safe(pump), vol, setVol: safe(setVol), sleep: safe(sleep), get on() { return !!ctx; } };
+  if (typeof Worker === 'function' && typeof document === 'object') try { hire(); } catch (e) { hand = null; lent.clear(); }
+  return { init: safe(init), play: safe(play), duck: safe(duck), fever: safe(fever), need, want, pump: safe(pump), vol, setVol: safe(setVol), sleep: safe(sleep), get on() { return !!ctx; }, get left() { return queue.length + lent.size; }, get hand() { return !!hand; } };
 })();
 if (typeof module !== 'undefined') module.exports = { Synth };

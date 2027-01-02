@@ -15,7 +15,7 @@ class Ball {
     this.pal = this.ramp.map(rgb); this.glass = gold ? 0 : M.glass || 0;
     const sd = Math.random() * 1000, n2 = N * N;
     this.cell = new Int16Array(n2).fill(-1); this.nb = new Int16Array(n2).fill(-1); this.sub = new Uint8Array(n2); this.thr = new Float32Array(n2);
-    this.shell = new Uint32Array(n2); this.core = new Uint32Array(n2);
+    this.shell = new Uint32Array(n2); this.core = new Uint32Array(n2); this.lit = new Uint32Array(n2); this.near = new Float64Array(20);
     this.voronoi(sd); this.paintShell(M, other, sd); this.paintCore(); this.faces = {};
     if (this.glass) for (let i = 0; i < n2; i++) if (this.shell[i] && this.core[i] && this.shell[i] !== WHITE) this.shell[i] = mixc(this.shell[i], this.face('eye')[i], this.glass);
     this.alive = new Uint8Array(this.n).fill(1); this.chp = new Float64Array(this.n).fill(hp / this.n); this.ch = hp / this.n;
@@ -23,29 +23,32 @@ class Ball {
     // 움직임
     this.sq0 = 0; this.sqv = 0; this.ox = 0; this.vx = 0; this.oy = -170; this.vy = 120; this.ang = 0; this.av = 0; this.jel = 0; this.ph = 0; this.dents = []; this.cut = null; this.flash = 0; this.mood = 'eye'; this.moodT = 0; this.free = 0; this.flat = 0; this.pin = null; this.ear = 0; this.earV = 0; this.landed = false;
     this.hat = boss ? { y: this.crest - 110, p: this.crest, v: 0, r: 0, w: 0, spin: 0, s: 0 } : null;
-    const D = this.D = N + 44; this.img = new ImageData(D, D); this.px = new Uint32Array(this.img.data.buffer); this.cv = Art.cv(D, D); this.g = this.cv.getContext('2d');
+    const D = this.D = N + 44; this.px = new Uint32Array(D * D); this.pic = { width: D, height: D, px: this.px };
   }
   voronoi(sd) {
-    const { N, c, R } = this, h = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7 + sd) * 43758.5453; return v - Math.floor(v); };
-    const site = (x, y, s, k) => { const gx = Math.floor(x / s), gy = Math.floor(y / s); let b = 1e9, bi = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) { const X = gx + i, Y = gy + j, dx = (X + .15 + .7 * h(X, Y, k)) * s - x, dy = (Y + .15 + .7 * h(X, Y, k + 1)) * s - y, d = dx * dx + dy * dy; if (d < b) { b = d; bi = (X + 64) * 256 + Y + 64; } } return bi; };
-    const ids = new Map(), S = this.boss ? 9.6 : 9, subId = new Int32Array(N * N);
+    const { N, c, R, cell, nb, sub, thr } = this, n2 = N * N, h = (x, y, k) => { const v = Math.sin(x * 127.1 + y * 311.7 + k * 74.7 + sd) * 43758.5453; return v - Math.floor(v); };
+    // 칸마다 씨앗점을 하나씩 미리 찍어 두고, 픽셀마다 가장 가까운 점을 찾는다
+    const seeds = (s, k) => { const m = Math.ceil((N + 4) / s) + 4, p = new Float64Array(m * m * 2); for (let Y = 0; Y < m; Y++) for (let X = 0; X < m; X++) { p[(Y * m + X) * 2] = (X - 2 + .15 + .7 * h(X - 2, Y - 2, k)) * s; p[(Y * m + X) * 2 + 1] = (Y - 2 + .15 + .7 * h(X - 2, Y - 2, k + 1)) * s; } return { s, m, p }; };
+    const site = (x, y, { s, m, p }) => { const gx = Math.floor(x / s), gy = Math.floor(y / s); let b = 1e9, bi = 0; for (let j = 1; j < 4; j++) for (let i = 1, q = ((gy + j) * m + gx + 1) * 2; i < 4; i++, q += 2) { const dx = p[q] - x, dy = p[q + 1] - y, d = dx * dx + dy * dy; if (d < b) { b = d; bi = (gx + i + 62) * 256 + gy + j + 62; } } return bi; };
+    const ids = new Map(), S = this.boss ? 9.6 : 9, subId = new Int32Array(N * N), big = seeds(S, 1), small = seeds(S * .6, 5);
+    // 금을 구불구불하게 하는 물결. sin(a + b) = sin a cos b + cos a sin b 로 풀어서 표만 보고 더한다
+    const wave = f => { const a = new Float64Array(N); for (let i = 0; i < N; i++) a[i] = f(i); return a; }, { sin, cos } = Math, A = wave(y => 2.2 * sin(y * .55 + sd)), B = wave(x => 2.2 * sin(x * .5 + sd * 2)), ys = wave(y => 1.2 * sin(y * 1.7)), yc = wave(y => 1.2 * cos(y * 1.7)), xs = wave(x => sin(x * .6)), xc = wave(x => cos(x * .6)), us = wave(x => 1.2 * sin(x * 1.9)), uc = wave(x => 1.2 * cos(x * 1.9)), vs = wave(y => sin(y * .4)), vc = wave(y => cos(y * .4));
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
       const i = y * N + x, dx = x - c, dy = y - c; if (dx * dx + dy * dy > (R + .3) * (R + .3)) continue;
-      const wx = x + 2.2 * Math.sin(y * .55 + sd) + 1.2 * Math.sin(y * 1.7 + x * .6), wy = y + 2.2 * Math.sin(x * .5 + sd * 2) + 1.2 * Math.sin(x * 1.9 - y * .4);
-      const a = site(wx, wy, S, 1); if (!ids.has(a)) ids.set(a, ids.size); this.cell[i] = ids.get(a); subId[i] = site(wx, wy, S * .6, 5);
+      const wx = x + A[y] + ys[y] * xc[x] + yc[y] * xs[x], wy = y + B[x] + us[x] * vc[y] - uc[x] * vs[y];
+      const a = site(wx, wy, big); let k = ids.get(a); if (k === undefined) ids.set(a, k = ids.size); cell[i] = k; subId[i] = site(wx, wy, small);
     }
     // 너무 작은 가장자리 조각은 옆 조각에 붙인다
-    let cnt = new Map(); for (const v of this.cell) if (v >= 0) cnt.set(v, (cnt.get(v) || 0) + 1);
-    for (let pass = 0; pass < 6; pass++) for (let i = 0; i < N * N; i++) { const v = this.cell[i]; if (v < 0 || cnt.get(v) >= 26) continue; for (const o of [1, -1, N, -N]) { const w = this.cell[i + o]; if (w >= 0 && w !== v && cnt.get(w) >= 26) { this.cell[i] = w; break; } } }
-    const re = new Map(); this.cells = [];
-    for (let i = 0; i < N * N; i++) { const v = this.cell[i]; if (v < 0) continue; if (!re.has(v)) { re.set(v, re.size); this.cells.push({ p: [], x: 0, y: 0 }); } const k = this.cell[i] = re.get(v), q = this.cells[k]; q.p.push(i); q.x += i % N - c; q.y += (i / N | 0) - c; }
+    const cnt = new Uint16Array(ids.size), side = [1, -1, N, -N]; for (let i = 0; i < n2; i++) if (cell[i] >= 0) cnt[cell[i]]++;
+    for (let pass = 0; pass < 6; pass++) for (let i = 0; i < n2; i++) { const v = cell[i]; if (v < 0 || cnt[v] >= 26) continue; for (const o of side) { const w = cell[i + o]; if (w >= 0 && w !== v && cnt[w] >= 26) { cell[i] = w; break; } } }
+    const re = new Int16Array(ids.size).fill(-1); this.cells = [];
+    for (let i = 0; i < n2; i++) { const v = cell[i]; if (v < 0) continue; if (re[v] < 0) { re[v] = this.cells.length; this.cells.push({ p: [], x: 0, y: 0 }); } const k = cell[i] = re[v], q = this.cells[k]; q.p.push(i); q.x += i % N - c; q.y += (i / N | 0) - c; }
     for (const q of this.cells) { q.x /= q.p.length; q.y /= q.p.length; } this.n = this.cells.length;
     // 금이 가는 순서는 선분마다 하나로 정해서, 점이 아니라 선으로 이어져 보이게 한다
     const seg = (a, b, k) => .08 + .42 * h(Math.min(a, b) % 977, Math.max(a, b) % 983, k);
-    for (let i = N; i < N * N - N; i++) {
-      const v = this.cell[i]; if (v < 0) continue;
-      for (const o of [1, N]) { const w = this.cell[i + o]; if (w >= 0 && w !== v) { this.nb[i] = w; this.thr[i] = seg(v, w, 9); break; } }
-      if (this.nb[i] < 0) for (const o of [1, N]) if (subId[i] !== subId[i + o] && this.cell[i + o] >= 0) { this.sub[i] = 1; this.thr[i] = seg(subId[i], subId[i + o], 11); break; }
+    for (let i = N; i < n2 - N; i++) {
+      const v = cell[i], r = cell[i + 1], d = cell[i + N]; if (v < 0) continue; const w = r >= 0 && r !== v ? r : d >= 0 && d !== v ? d : -1;
+      if (w >= 0) { nb[i] = w; thr[i] = seg(v, w, 9); } else { const o = r >= 0 && subId[i] !== subId[i + 1] ? 1 : d >= 0 && subId[i] !== subId[i + N] ? N : 0; if (o) { sub[i] = 1; thr[i] = seg(subId[i], subId[i + o], 11); } }
     }
   }
   // 왼쪽 위에서 오는 빛으로 구를 칠한다. steps 단계, 경계에는 디더링
@@ -62,7 +65,7 @@ class Ball {
     const facet = (x, y) => { const s = 15, a = Math.floor((x + y * .5 + sd) / s), b = Math.floor((y - x * .35 + sd * .7) / s), v = Math.sin(a * 12.9 + b * 78.2 + sd) * 43758; return (v - Math.floor(v)) * 2 - 1; };
     const holes = []; if (id === 'rock') for (let k = 0; k < 9; k++) { const a = k * 2.4 + sd, d = R * Math.sqrt((k + .4) / 9) * .88; holes.push([Math.cos(a) * d, sin(a) * d, 3 + (k * 7 + sd) % 5]); }
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const i = y * N + x; if (this.cell[i] < 0) continue; const X = x - c, Y = y - c, r = Math.hypot(X, Y); let lv = this.shade(X, Y, R, 5), p = pal, col = 0;
+      const i = y * N + x; if (this.cell[i] < 0) continue; const X = x - c, Y = y - c, r = Math.sqrt(X * X + Y * Y); let lv = this.shade(X, Y, R, 5), p = pal, col = 0;
       if (id === 'wax') { const w = sin(X * .1 + sin(Y * .13 + sd) * 1.9 + Y * .05 + sd); if (w > .62) lv = Math.min(4, lv + 1); else if (w < -.9) lv = Math.max(0, lv - 1); }
       else if (id === 'choco') { const z = (X * .8 + Y * .45 + 4 * sin(Y * .22 + X * .08 + sd) + 400) % 15; if (z < 3) { p = alt; lv = Math.min(4, lv + (z < 1 ? 1 : 0)); } else if (z < 4) lv = Math.max(0, lv - 1); }
       else if (id === 'ice') { lv = Math.max(0, Math.min(4, lv + Math.round(facet(X, Y) * 1.15))); }
@@ -78,13 +81,13 @@ class Ball {
     if (id === 'ceramic') { const sw = this.ramp[0][1] === '4' ? ch => ({ u: '#ffffff', A: '#6fae98', U: '#3f7a68', y: '#ffe05c' })[ch] : null;[['blueflower', -15, -3], ['blueleaf', -2, 13], ['blueflower', 15, 6], ['blueleaf', 6, -13], ['blueleaf', -24, 14], ['blueleaf', 26, -9]].forEach(([n, x, y], k) => this.stamp(shell, n, x * R / 39, y * R / 39, sw, k & 1, on)); }
     if (id === 'gold') [[-16, 8], [14, -14], [18, 12], [-4, -24], [0, 22]].forEach(([x, y]) => this.stamp(shell, 'starry', x, y, () => '#ffffff', 0, on));
     const dark = mixc(INK, pal[0], .25);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (this.cell[i] >= 0 && Math.hypot(x - c, y - c) > R - 1.05) shell[i] = dark; }
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) if (this.cell[y * N + x] >= 0 && (x - c) ** 2 + (y - c) ** 2 > (R - 1.05) ** 2) shell[y * N + x] = dark;
   }
   paintCore() {
     const { N, c, Rc, core } = this, q = SQUISH[this.sq], ramp = (this.gold ? GOLD.slice(0, 4) : q.ramp).map(rgb), k = Rc / 35, E = (X, Y, x, y, rx, ry) => ((X - x * k) / (rx * k)) ** 2 + ((Y - y * k) / (ry * k)) ** 2 < 1;
     const lite = ['#c9b8a8', '#ecdccb', '#fff8ea', '#ffffff'].map(rgb), brown = ['#4b211c', '#87492d', '#b56a35', '#e0a061'].map(rgb), tan = ['#c98f5b', '#e9b985', '#fbdcae', '#fff1d2'].map(rgb), lime = ['#8fce62', '#c6f08a', '#e9ffc0', '#f8ffe6'].map(rgb), iv = ['#9a77d6', '#cdaef7', '#ead9ff', '#ffffff'].map(rgb);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const X = x - c, Y = y - c, r = Math.hypot(X, Y); if (r > Rc + .3) continue; const i = y * N + x; let lv = this.shade(X, Y, Rc, 4, .4), p = ramp; const P = q.paint, Xk = X / k, Yk = Y / k;
+      const X = x - c, Y = y - c, r = Math.sqrt(X * X + Y * Y); if (r > Rc + .3) continue; const i = y * N + x; let lv = this.shade(X, Y, Rc, 4, .4), p = ramp; const P = q.paint, Xk = X / k, Yk = Y / k;
       if (P === 'caramel' && Yk < -11 + 3.2 * Math.sin(Xk * .36 + 1)) p = this.gold ? ramp : brown;
       else if (P === 'muzzle' && E(X, Y, 0, 11, 14, 10)) p = tan;
       else if (P === 'belly' && (E(X, Y, -11, -3, 14, 15) || E(X, Y, 11, -3, 14, 15) || E(X, Y, 0, 15, 25, 19))) p = lite;
@@ -104,7 +107,7 @@ class Ball {
     const b = new Uint32Array(this.core), q = SQUISH[this.sq], k = this.Rc / 35, ck = q.cheek;
     for (const s of [-1, 1]) { this.stamp(b, 'cheek', s * 22 * k, 7 * k, () => ck, 0, this.core); this.stamp(b, mood, s * 13 * k, -4 * k, null, s > 0 && mood !== 'eye' && mood !== 'eye_wow', this.core); }
     const own = mood === 'eye' || q.mouth === 'm_beak' || q.mouth === 'm_octo'; this.stamp(b, own || mood === 'eye_happy' && q.mouth !== 'm_smile' ? q.mouth : mood === 'eye_happy' ? 'm_open' : q.mouth === 'm_muzzle' ? q.mouth : 'm_hurt', 0, 9 * k, null, 0, this.core);
-    if (this.faces) this.faces[mood] = b; return b;
+    b.dim = new Uint32Array(b.length); if (this.faces) this.faces[mood] = b; return b;
   }
   get exposed() { return 1 - this.left / this.n; }
 
@@ -125,9 +128,9 @@ class Ball {
   shatter() { const o = []; for (let i = 0; i < this.n; i++) if (this.alive[i]) { this.alive[i] = 0; o.push(i); } this.left = 0; this.free = 1; return o; }
   piece(i) { // 떨어져 나온 조각을 작은 그림으로
     const { N } = this, p = this.cells[i].p; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0; for (const k of p) { const x = k % N, y = k / N | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-    const w = x1 - x0 + 1, h = y1 - y0 + 1, c = Art.cv(w, h), g = c.getContext('2d'), im = g.createImageData(w, h), b = new Uint32Array(im.data.buffer), edge = mixc(this.pal[0], INK, .45);
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, b = new Uint32Array(w * h), edge = mixc(this.pal[0], INK, .45);
     for (const k of p) { const rim = this.cell[k + 1] !== i || this.cell[k + N] !== i; b[((k / N | 0) - y0) * w + k % N - x0] = rim ? edge : this.cell[k - 1] !== i || this.cell[k - N] !== i ? this.pal[4] : this.shell[k]; }
-    g.putImageData(im, 0, 0); return c;
+    return { width: w, height: h, px: b };
   }
   dent(x, y, depth, rad) { const r = Math.hypot(x, y) || 1; if (this.dents.length > 3) this.dents.shift(); this.dents.push({ x, y, nx: x / r, ny: y / r, d: depth * .7, v: depth * 16, r: rad }); }
 
@@ -164,32 +167,36 @@ class Ball {
   blink(rt) { if (this.flash > 0) this.flash -= rt; for (let i = 0; i < this.n; i++) if (this.glow[i] > 0) this.glow[i] -= rt; }
   // 변형을 거꾸로 계산해서 화면 픽셀마다 원본 픽셀을 찾아 온다
   render() {
-    const { N, c, R, Rc, D, px, cell, alive, vis, nb, sub, thr, shell, pal, glow } = this, core = this.face(this.mood), H = D / 2, sy = 1 - this.sq0, sx = 1 / Math.sqrt(Math.max(.35, sy)) + Math.max(0, this.sq0) * .18, ca = Math.cos(-this.ang), sa = Math.sin(-this.ang), base = this.free ? Rc : R;
-    const jel = this.jel * (.25 + this.exposed), ph = this.ph, dn = this.dents, cut = this.cut, fl = this.flash > 0, crack = mixc(pal[0], INK, .62), side = mixc(pal[0], INK, .3), rc2 = Rc * Rc;
+    const { N, c, R, Rc, D, px, cell, alive, vis, nb, sub, thr, shell, lit, pal, glow, free } = this, core = this.face(this.mood), dim = core.dim, H = D / 2, sy = 1 - this.sq0, sx = 1 / Math.sqrt(Math.max(.35, sy)) + Math.max(0, this.sq0) * .18, ca = Math.cos(-this.ang), sa = Math.sin(-this.ang), base = free ? Rc : R;
+    const jel = this.jel * (.25 + this.exposed), ph = this.ph, cut = this.cut, fl = this.flash > 0, crack = mixc(pal[0], INK, .62), side = mixc(pal[0], INK, .3), rc2 = Rc * Rc + 8, o = c + .5, n1 = N - 1, N2 = N * 2, N4 = N * 4;
+    // far는 패임과 갈라짐이 픽셀을 옮기는 가장 먼 거리. 줄마다 공에 걸릴 수 있는 칸과 그 줄에 닿는 패임만 본다
+    let far = cut ? cut.o * 1.2 : 0; for (const d of this.dents) far += Math.abs(d.d); const rim = (R + 2 + far) ** 2, dn = this.near;
     px.fill(0);
     for (let Y = 0; Y < D; Y++) {
-      const ry = Y - H, y1 = (ry - base) / sy + base, wob = jel * Math.sin(y1 * .15 + ph); if (y1 < -R - 8 || y1 > R + 2) continue;
-      for (let X = 0; X < D; X++) {
+      const y1 = (Y - H - base) / sy + base, room = rim - y1 * y1; if (y1 < -R - 8 || y1 > R + 2 || room <= 0) continue;
+      const wob = jel * Math.sin(y1 * .15 + ph), hw = Math.sqrt(room), x1 = Math.min(D - 1, Math.floor(H + (hw - wob) * sx)); let k = 0; for (const d of this.dents) if (Math.abs(y1 - d.y) < d.r + far) { dn[k++] = d.x; dn[k++] = d.y; dn[k++] = 1 / (d.r * d.r); dn[k++] = d.nx * d.d; dn[k++] = d.ny * d.d; }
+      for (let X = Math.max(0, Math.ceil(H - (hw + wob) * sx)); X <= x1; X++) {
         let x = (X - H) / sx + wob, y = y1;
-        for (const d of dn) { const ex = x - d.x, ey = y - d.y, q = (ex * ex + ey * ey) / (d.r * d.r); if (q < 1) { const f = (1 - q) * (1 - q) * d.d; x += d.nx * f; y += d.ny * f; } }
-        if (cut) { const s = (x - cut.x) * cut.dy - (y - cut.y) * cut.dx > 0 ? 1 : -1; x += s * cut.o * cut.dx - s * cut.o * .5 * cut.dy; y += s * cut.o * cut.dy + s * cut.o * .5 * cut.dx; }
-        const u = Math.round(x * ca - y * sa) + c, v = Math.round(x * sa + y * ca) + c; if (u < 1 || v < 1 || u >= N - 1 || v >= N - 1) continue;
+        for (let j = 0; j < k; j += 5) { const ex = x - dn[j], ey = y - dn[j + 1], q = 1 - (ex * ex + ey * ey) * dn[j + 2]; if (q > 0) { x += dn[j + 3] * q * q; y += dn[j + 4] * q * q; } }
+        if (cut) { const s = (x - cut.x) * cut.dy - (y - cut.y) * cut.dx > 0 ? cut.o : -cut.o; x += s * (cut.dx - .5 * cut.dy); y += s * (cut.dy + .5 * cut.dx); }
+        const u = x * ca - y * sa + o | 0, v = x * sa + y * ca + o | 0; if (u < 1 || v < 1 || u >= n1 || v >= n1) continue;
         const i = v * N + u, a = cell[i]; if (a < 0) continue; let col;
         if (alive[a]) {
           const e = nb[i], d = vis[a];
           if (fl || glow[a] > 0) col = WHITE;
-          else if (e >= 0 && !alive[e]) col = crack;
-          else if (e >= 0 && Math.max(d, vis[e]) > thr[i]) col = crack;
-          else if (sub[i] && d > .42 + thr[i]) col = crack;
-          else { const l = cell[i - 1], t = cell[i - N]; col = (l >= 0 && !alive[l]) || (t >= 0 && !alive[t]) ? pal[4] : d > .3 && ((nb[i - N] >= 0 && Math.max(d, vis[nb[i - N]]) > thr[i - N]) || (sub[i - N] && d > .42 + thr[i - N])) ? mixc(shell[i], WHITE, .35) : shell[i]; }
+          else if (e >= 0 ? !alive[e] || d > thr[i] || vis[e] > thr[i] : sub[i] && d > .42 + thr[i]) col = crack;
+          else {
+            const l = cell[i - 1], t = cell[i - N]; if (l >= 0 && !alive[l] || t >= 0 && !alive[t]) col = pal[4];
+            else { col = shell[i]; if (d > .3) { const f = i - N, m = nb[f]; if (m >= 0 && (d > thr[f] || vis[m] > thr[f]) || sub[f] && d > .42 + thr[f]) col = lit[i] || (lit[i] = mixc(col, WHITE, .35)); } } // 금 바로 밑은 빛을 받는다
+          }
         } else {
-          const uu = u - c, vv = v - c; if (uu * uu + vv * vv > rc2 + 8) continue; col = core[i]; if (!col) continue;
+          const uu = u - c, vv = v - c; if (uu * uu + vv * vv > rc2) continue; col = core[i]; if (!col) continue;
           if (fl) col = WHITE;
-          else if (!this.free) { const t1 = cell[i - N - 1], t2 = i > 3 * N ? cell[i - 2 * N - 2] : -1, t3 = i > 5 * N ? cell[i - 4 * N - 3] : -1; if ((t1 >= 0 && alive[t1]) || (t2 >= 0 && alive[t2])) col = side; else if (t3 >= 0 && alive[t3]) col = mixc(col, INK, .32); }
+          else if (!free) { const t1 = cell[i - N - 1], t2 = v > 2 ? cell[i - N2 - 2] : -1, t3 = v > 4 ? cell[i - N4 - 3] : -1; if (t1 >= 0 && alive[t1] || t2 >= 0 && alive[t2]) col = side; else if (t3 >= 0 && alive[t3]) col = dim[i] || (dim[i] = mixc(col, INK, .32)); }
         }
         px[Y * D + X] = col;
       }
     }
-    this.g.putImageData(this.img, 0, 0); return this.cv;
+    return this.pic;
   }
 }
