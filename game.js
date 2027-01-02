@@ -1,5 +1,5 @@
 // 왁뿌상회 본체
-const VER = '1.5.1';
+const VER = '1.5.2';
 game: {
   // 업데이트 직후 브라우저가 보관해 둔 옛 index.html에 새 파일이 섞이면 단추가 없어 멈춘다. 그때는 한 번만 새로 받는다
   if (document.documentElement.dataset.v !== VER) { let again = false; try { again = sessionStorage.getItem('wakppu.ver') !== VER; sessionStorage.setItem('wakppu.ver', VER); } catch (e) { } if (again) { location.reload(); break game; } }
@@ -22,6 +22,7 @@ game: {
     let t = o.t; moved = 0; // 목록 가게였던 옛 저장: 무기와 온기 기술은 그대로 옮기고, 강화에 쓴 조각은 돌려준다
     if (o.v === 1) { t = { ...o.p }; WEAPONS.forEach((_, i) => { if (o.w && o.w[i] > 0) t['w' + i] = 1; }); moved = refundV1(o); f.g += moved; }
     for (const n of NODES) { const l = Math.min(n.max, Math.floor(num(t && t[n.id], 0))); if (l > 0 && n.kind !== 'melt') f.t[n.id] = l; }
+    if (o.keep && [1, 2, 3].includes(o.keep.v)) { f.keep = { ...o.keep }; delete f.keep.keep; } // 초월 시험 중에 보관해 둔 원래 기록
     f.auto = o.auto !== false; f.stage = clamp(f.stage | 0, 1, 1e4); f.best = Math.max(f.stage, f.best | 0); f.ball = clamp(f.ball | 0, 0, PER_STAGE - 1); if (!f.t['w' + f.cur]) f.cur = 0; S = f; tune(); shifted = 0;
     if (o.v < 3) { const d = dpsOf(bestW(), X, L) * .7, was = S.stage; while (S.stage > 1 && Eco.hp(S.stage) / d > 12) S.stage--; if (S.stage < was) { shifted = S.stage; S.ball = 0; S.auto = true; } } // 체력이 새로 맞춰져서, 지금 힘으로 깰 수 있는 단계로 옮긴다
     return true;
@@ -559,16 +560,30 @@ game: {
   const hopStage = d => { const t = clamp(S.stage + d, 1, S.best); if (t === S.stage) return; S.stage = t; S.auto = t === S.best; S.ball = 0; swings.length = acts.length = halt = 0; Sfx.play('whoosh', { g: .8 }); spawn(); }; el.prev.onclick = () => hopStage(-1); el.nextst.onclick = () => hopStage(1);
 
   // ───────── 설정 ─────────
-  const dlg = $('opt'); $('gear').onclick = () => { Sfx.init(); Sfx.play('tab'); $('stats').textContent = `부순 왁뿌볼 ${fmt(S.broke)}개 · 때린 횟수 ${fmt(S.hits)}번 · 최고 콤보 ${fmt(S.maxCombo)} · 최고 ${S.best}단계${X.stars ? ` · 별 ${X.stars}개` : ''}`; $('allsnd').hidden = !X.stars; allUI(); say(''); dlg.showModal(); }; $('optx').onclick = () => dlg.close(); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); dlg.addEventListener('close', () => { if (byMouse) $('gear').blur(); });
+  const dlg = $('opt'); $('gear').onclick = () => { Sfx.init(); Sfx.play('tab'); $('stats').textContent = `부순 왁뿌볼 ${fmt(S.broke)}개 · 때린 횟수 ${fmt(S.hits)}번 · 최고 콤보 ${fmt(S.maxCombo)} · 최고 ${S.best}단계${X.stars ? ` · 별 ${X.stars}개` : ''}`; $('allsnd').hidden = !X.stars; allUI(); trialUI(); say(''); dlg.showModal(); }; $('optx').onclick = () => dlg.close(); dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); }); dlg.addEventListener('close', () => { if (byMouse) $('gear').blur(); });
   const applyOpt = () => { Sfx.vol.sfx = S.opt.sfx; Sfx.vol.bgm = S.opt.bgm; Sfx.setVol(); $('vsfx').value = S.opt.sfx * 100; $('vbgm').value = S.opt.bgm * 100; $('vshake').value = S.opt.shake * 100; $('vvib').checked = !!S.opt.vib; growUI(); };
   $('vsfx').oninput = e => { S.opt.sfx = e.target.value / 100; Sfx.vol.sfx = S.opt.sfx; Sfx.setVol(); }; $('vsfx').onchange = () => { Sfx.play('bat'); Sfx.play('wax1'); save(); }; $('vbgm').oninput = e => { S.opt.bgm = e.target.value / 100; Sfx.vol.bgm = S.opt.bgm; Sfx.setVol(); }; $('vshake').oninput = e => { S.opt.shake = e.target.value / 100; jolt(6); }; $('vvib').onchange = e => { S.opt.vib = e.target.checked ? 1 : 0; buzz(30); };
   const allUI = () => { for (const k of [0, 1]) $('all' + k).setAttribute('aria-pressed', WEAPONS.every((_, i) => !gem(i) || S.snd[i] === k)); };
   for (const k of [0, 1]) $('all' + k).onclick = () => { WEAPONS.forEach((_, i) => { if (gem(i)) S.snd[i] = k; }); if (gem(S.cur)) preview(S.cur); card(); save(); allUI(); say(k ? '초월한 무기 소리를 모두 초월판으로 바꿨어요.' : '초월한 무기 소리를 모두 기본판으로 바꿨어요.'); };
   const say = t => { $('optmsg').textContent = t; };
   $('copy').onclick = async () => { save(); const c = btoa(JSON.stringify(S)); $('code').value = c; try { await navigator.clipboard.writeText(c); say('세이브 코드를 복사했어요.'); } catch (e) { $('code').select(); say('칸에 있는 코드를 직접 복사해 주세요.'); } };
-  $('paste').onclick = () => { try { if (!adopt(JSON.parse(atob($('code').value.trim())))) throw 0; restart(); say('불러왔어요.'); } catch (e) { say('코드를 읽지 못했어요. 처음부터 끝까지 복사됐는지 확인해 주세요.'); } };
-  let wipe = 0; $('reset').onclick = () => { if (T > wipe) { wipe = T + 5; say('정말 처음부터 할까요? 한 번 더 누르면 모두 지워져요.'); return; } const o = S.opt; S = fresh(); S.opt = o; restart(); save(); cloud(true); say('새 가게를 열었어요.'); };
-  function restart() { combo = gauge = 0; fever = 0; Sfx.fever(false); shown = S.g; ball = null; bg = null; flyers.length = 0; calmDown(); tune(); bake(); spawn(); syncPals(); buildBar(); applyOpt(); TreeView.clear(); cardOf = ''; refresh(); save(); told(); }
+  $('paste').onclick = () => { const k = S.keep; try { if (!adopt(JSON.parse(atob($('code').value.trim())))) throw 0; if (k && !S.keep) S.keep = k; restart(); trialUI(); say('불러왔어요.'); } catch (e) { say('코드를 읽지 못했어요. 처음부터 끝까지 복사됐는지 확인해 주세요.'); } };
+  let wipe = 0; $('reset').onclick = () => { const k = S.keep; if (T > wipe) { wipe = T + 5; say(`정말 처음부터 할까요? 한 번 더 누르면 ${k ? '테스트하던 기록이' : '모두'} 지워져요.`); return; } const o = S.opt; S = fresh(); S.opt = o; if (k) S.keep = k; restart(); save(); cloud(true); say('새 가게를 열었어요.'); };
+  // 초월 시험: 초월만 남기고 모두 연 가게를 잠깐 빌려 쓴다. 원래 기록은 저장 안(S.keep)에 넣어 두어서, 다시 켜거나 세이브 코드를 옮겨도 함께 다닌다
+  const TRIAL_HEAT = 1e4; let back = 0; // 열두 무기를 모두 별 다섯까지 올리고도 조금 남는 온기
+  const trialUI = () => { const k = S.keep; $('trial').textContent = k ? '테스트 끝내고 원래 기록으로' : '초월 직전까지 모두 열기'; $('trialt').textContent = k ? `초월 테스트 중이에요. 원래 기록(최고 ${k.best}단계)은 보관하고 있어요.` : '온기도 1만 개로 채워요. 지금 기록은 보관해 뒀다가 언제든 되돌릴 수 있어요.'; };
+  $('trial').onclick = () => {
+    if (S.keep) { // 소리 크기 같은 설정은 지금 것을 그대로 쓴다
+      if (T > back) { back = T + 5; say('테스트하던 기록은 사라져요. 한 번 더 누르면 끝내요.'); return; }
+      const o = S.opt; back = 0; adopt(S.keep); S.opt = { ...o, grow: S.opt.grow, tip: S.opt.tip }; restart(); cloud(true); trialUI(); say('원래 기록으로 돌아왔어요.'); return;
+    }
+    const keep = JSON.parse(JSON.stringify(S)), h = Math.max(0, TRIAL_HEAT - S.heat); S.keep = keep; S.heat += h; S.heatAll += h; S.n = S.n.map(n => Math.max(n, 1));
+    for (const n of NODES) if (!['melt', 'star', 'core'].includes(n.kind)) S.t[n.id] = Math.max(L(n.id), n.max < 1e6 ? n.max : 1);
+    tune(); S.cur = bestW(); const d = dpsOf(S.cur, X, L) * .7; while (Eco.hp(S.best + 1) / d < 12) S.best++; S.stage = S.best; S.ball = 0; S.auto = true; // 지금 힘으로 막 벽을 느끼는 단계
+    dlg.close(); restart(); cloud(true); toast('초월만 남기고 모두 열었어요', 'i_core'); showTree(true, (NODES.filter(n => n.kind === 'star' && L(n.id) < n.max).sort((a, b) => costOf(a) - costOf(b))[0] || NODE.core).id);
+  };
+  // 가게가 통째로 바뀌었을 때. 앞 가게의 알림은 버리고, 보던 열매가 아직 안 열렸으면 손에 든 무기로 돌아간다
+  function restart() { toastQ.length = 0; combo = gauge = 0; fever = 0; Sfx.fever(false); shown = S.g; ball = null; bg = null; flyers.length = 0; calmDown(); tune(); bake(); spawn(); syncPals(); buildBar(); equipQuiet(); applyOpt(); TreeView.clear(); cardOf = ''; if (!TreeView.open(NODE[TreeView.sel])) TreeView.select('w' + S.cur, 1); refresh(); save(); told(); }
   // 초월한 무기의 소리를 미리 굽는다. 지금 든 무기가 맨 먼저, 나머지는 손을 쉬는 사이에
   const bake = () => { if (own(11)) Sfx.want('ascend', 1); WEAPONS.forEach((w, i) => { if (gem(i)) Sfx.want(w.id, i !== S.cur); }); };
   const told = () => { if (own(11) && !X.stars) later(() => skyOpen(1), 900); if (moved > 0) { const m = moved; moved = 0; later(() => toast(`강화가 나무로 바뀌어서 쓴 조각 ${fmt(m)}개를 돌려드렸어요`, 'i_shard'), 600); } if (shifted) { const m = shifted; shifted = 0; later(() => toast(`무기 힘이 새로 맞춰져서 ${m}단계부터 이어 가요`), 700); } };
