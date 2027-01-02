@@ -3,6 +3,11 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
+# 버전은 세 곳이 같아야 한다. 주소에 붙는 ?v= 덕분에 업데이트 직후에도 옛 파일이 섞이지 않는다
+V=$(sed -n 's/.*versionName="\([^"]*\)".*/\1/p' AndroidManifest.xml)
+if [ "$(grep -oF "?v=$V\"" ../index.html | wc -l)" != 7 ] || ! grep -qF "data-v=\"$V\"" ../index.html || ! grep -qF "const VER = '$V';" ../game.js; then
+  echo "버전이 서로 다릅니다. AndroidManifest.xml은 $V 인데 index.html의 data-v와 ?v=, game.js의 VER을 똑같이 맞춰 주세요." >&2; exit 1
+fi
 KEY=${KEYSTORE:-wakppu.keystore}; PASS=${KEYSTORE_PASS:-wakppuball}
 rm -rf build; mkdir -p build/assets build/classes out
 cp ../index.html ../style.css ../*.js build/assets/; cp -r ../fonts build/assets/

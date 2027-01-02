@@ -46,6 +46,8 @@
 | `tree.js` | 특성나무 화면 |
 | `game.js` | 타격 처리, 초월 기술과 연출, 특성 효과, 저장 |
 
+새 버전을 올릴 때는 `index.html`의 `data-v`와 `?v=`, `game.js`의 `VER`, `android/AndroidManifest.xml`의 `versionName`을 같은 숫자로 바꿔 주세요. 그래야 브라우저가 보관해 둔 옛 파일이 새 파일과 섞이지 않습니다.
+
 메뉴 글꼴은 [갈무리](https://github.com/quiple/galmuri)(SIL OFL 1.1)이고, 라이선스는 `fonts/OFL.md`에 있습니다.
 
 ## 안드로이드 앱
