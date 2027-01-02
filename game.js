@@ -1,5 +1,5 @@
 // 왁뿌상회 본체
-const VER = '1.5.3';
+const VER = '1.5.4';
 game: {
   // 업데이트 직후 브라우저가 보관해 둔 옛 index.html에 새 파일이 섞이면 단추가 없어 멈춘다. 그때는 한 번만 새로 받는다
   if (document.documentElement.dataset.v !== VER) { let again = false; try { again = sessionStorage.getItem('wakppu.ver') !== VER; sessionStorage.setItem('wakppu.ver', VER); } catch (e) { } if (again) { location.reload(); break game; } }

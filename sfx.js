@@ -446,7 +446,7 @@ const Sfx = (() => {
     comp.threshold.value = -13; comp.ratio.value = 4.5; comp.attack.value = .003; comp.release.value = .11; comp.knee.value = 8;
     const sh = ctx.createWaveShaper(), cv = new Float32Array(1025); for (let i = 0; i < 1025; i++) { const x = i / 512 - 1; cv[i] = Math.tanh(x * 1.5) / Math.tanh(1.5); } sh.curve = cv;
     out = ctx.createGain(); out.gain.value = .93; bus.connect(comp); comp.connect(sh); sh.connect(out); out.connect(ctx.destination);
-    music = ctx.createGain(); musicLp = ctx.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 5200; musicLp.connect(music); music.connect(ctx.destination);
+    music = ctx.createGain(); music.gain.value = 0; musicLp = ctx.createBiquadFilter(); musicLp.type = 'lowpass'; musicLp.frequency.value = 5200; musicLp.connect(music); music.connect(ctx.destination); // 배경음은 0에서 시작해 setVol이 부드럽게 올린다
     const conv = ctx.createConvolver(), r = Synth.room(ctx.sampleRate), ir = ctx.createBuffer(2, r[0].length, ctx.sampleRate); r.forEach((c, i) => ir.copyToChannel(c, i)); conv.buffer = ir; bus.connect(wet); wet.connect(conv); conv.connect(comp);
   }
   function startMusic() {
