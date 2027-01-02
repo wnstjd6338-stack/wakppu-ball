@@ -21,7 +21,7 @@ class Ball {
     this.alive = new Uint8Array(this.n).fill(1); this.chp = new Float64Array(this.n).fill(hp / this.n); this.ch = hp / this.n;
     this.vis = new Float32Array(this.n); this.tgt = new Float32Array(this.n); this.wait = new Float32Array(this.n); this.glow = new Float32Array(this.n); this.left = this.n;
     // 움직임
-    this.sq0 = 0; this.sqv = 0; this.ox = 0; this.vx = 0; this.oy = -170; this.vy = 120; this.ang = 0; this.av = 0; this.jel = 0; this.ph = 0; this.dents = []; this.cut = null; this.flash = 0; this.mood = 'eye'; this.moodT = 0; this.free = 0; this.ear = 0; this.earV = 0; this.landed = false;
+    this.sq0 = 0; this.sqv = 0; this.ox = 0; this.vx = 0; this.oy = -170; this.vy = 120; this.ang = 0; this.av = 0; this.jel = 0; this.ph = 0; this.dents = []; this.cut = null; this.flash = 0; this.mood = 'eye'; this.moodT = 0; this.free = 0; this.flat = 0; this.pin = null; this.ear = 0; this.earV = 0; this.landed = false;
     const D = this.D = N + 44; this.img = new ImageData(D, D); this.px = new Uint32Array(this.img.data.buffer); this.cv = Art.cv(D, D); this.g = this.cv.getContext('2d');
   }
   voronoi(sd) {
@@ -134,7 +134,11 @@ class Ball {
   step(dt, land) {
     const soft = this.exposed, k = 1050 - 560 * soft, cc = 15 - 6 * soft;
     this.sqv += (-k * this.sq0 - cc * this.sqv) * dt; this.sq0 += this.sqv * dt; this.sq0 = Math.max(-.42, Math.min(.5, this.sq0));
-    this.vx += (-300 * this.ox - 15 * this.vx) * dt; this.ox += this.vx * dt; this.av += (-340 * this.ang - 13 * this.av) * dt; this.ang += this.av * dt;
+    // 100톤 뿅망치에 눌린 동안은 납작하게 붙들려 있다가 튕겨 오른다
+    if (this.flat > 0) { this.sq0 += (.5 - this.sq0) * Math.min(1, dt * 45); this.sqv = 0; if ((this.flat -= dt) <= 0) { this.sqv = -14; this.jel = 5; } }
+    const p = this.pin; // 은하 배트에 맞으면 벽 사이를 굴러다닌다. w 벽까지 거리, n 남은 벽
+    if (p) { this.vx = 0; this.ox += p.v * dt; this.ang += p.v * dt / this.R; if (this.ox * p.v > 0 && Math.abs(this.ox) >= p.w) { const sd = Math.sign(p.v); this.ox = sd * p.w; p.v = -sd * Math.min(p.w * 30, Math.abs(p.v) * 1.15); p.n--; p.hit(sd); if (p.n <= 0 || this.free) { this.pin = null; this.vx = p.v * .6; this.ang = Math.atan2(Math.sin(this.ang), Math.cos(this.ang)); this.av = 0; } } }
+    else { this.vx += (-300 * this.ox - 15 * this.vx) * dt; this.ox += this.vx * dt; this.av += (-340 * this.ang - 13 * this.av) * dt; this.ang += this.av * dt; }
     if (this.oy < 0 || this.vy < 0) { this.vy += 1150 * dt; this.oy += this.vy * dt; if (this.oy >= 0) { const v = this.vy; this.oy = 0; this.vy = v > 190 ? -v * .24 : 0; this.sqv += Math.min(9, v * .022); this.jel += soft * 2; land(v, !this.landed); this.landed = true; } }
     this.jel *= Math.exp(-4.2 * dt); this.ph += 27 * dt;
     for (const d of this.dents) { d.v += (-1500 * d.d - 24 * d.v) * dt; d.d += d.v * dt; d.t = (d.t || 0) + dt; } this.dents = this.dents.filter(d => d.t < .45);

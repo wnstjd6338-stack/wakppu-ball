@@ -1,8 +1,8 @@
 // 왁뿌상회 소리 공방. 모든 소리를 파형 한 샘플씩 계산해서 만든다 (녹음 파일 없음).
 // 한 번의 타격 = [무기 소리] + [껍질 재질 소리] + [드러난 말랑이 소리] + [저역 쿵] 을 겹친 것.
 const Synth = (() => {
-  const SR = 44100, TAU = Math.PI * 2;
-  let seed = 20260101;
+  const SR = 44100, TAU = Math.PI * 2, SALT = 20289411;
+  let seed = SALT;
   const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
   const R = (a, b) => a + rnd() * (b - a);
   const X = (a, b) => a * Math.pow(b / a, rnd());
@@ -218,6 +218,104 @@ const Synth = (() => {
     }
   };
 
+  // ───────── 초월판 무기 소리 ─────────
+  // 기본판보다 낮은 쿵을 깊게 깔고, 배경음과 같은 다장조 오음계 종소리를 얹는다. 이름 끝 X는 타격음, S는 전용 기술
+  const PENTA = [1046.5, 1174.7, 1318.5, 1568, 1760, 2093, 2349.3, 2637];
+  const bell = (o, t, f, d, a) => modal(o, t, [[f, d, a], [f * 2.004, d * .7, a * .5], [f * 3.01, d * .4, a * .28], [f * 4.17, d * .22, a * .18], [f * 5.43, d * .12, a * .12]], 1);
+  // 음이 미끄러지는 소리. wave 0은 사인, 1에 가까울수록 네모에 가까운 전자음
+  function sweep(o, t, dur, f0, f1, amp, { pow = 1, a = .004, d = dur, wave = 0, vib = 0, hz = 8 } = {}) {
+    const n0 = t * SR | 0, N = Math.min(o.length - n0, dur * SR | 0); let p = 0;
+    for (let i = 0; i < N; i++) { const u = i / N, tt = i / SR; p += TAU * f0 * Math.pow(f1 / f0, Math.pow(u, pow)) * (1 + vib * Math.sin(TAU * hz * tt)) / SR; const s = Math.sin(p); o[n0 + i] += (wave ? Math.tanh(s * (1 + wave * 7)) : s) * amp * Math.min(1, tt / a) * Math.exp(-tt / d) * Math.min(1, (N - i) / 300); }
+  }
+  // 일그러진 톱니 화음: 뇌신의 기타
+  function power(o, t, dur, notes, amp, { lp = 2600, drive = 5, d = dur / 3 } = {}) {
+    const n0 = t * SR | 0, N = Math.min(o.length - n0, dur * SR | 0), ph = notes.flatMap(() => [rnd(), rnd()]); let y = 0, z = 0;
+    for (let i = 0; i < N; i++) { const tt = i / SR; let s = 0; notes.forEach((f, k) => { for (const e of [0, 1]) { const j = k * 2 + e; ph[j] += f * (e ? 1.006 : .997) / SR; ph[j] -= ph[j] | 0; s += ph[j] * 2 - 1; } }); const c = 1 - Math.exp(-TAU * lp * (.25 + .75 * Math.exp(-tt / (d * .7))) / SR); y += (Math.tanh(s / notes.length * drive) - y) * c; z += (y - z) * c; o[n0 + i] += z * amp * Math.min(1, tt / .002) * Math.exp(-tt / d) * Math.min(1, (N - i) / 400); }
+  }
+  // 빨려 들어가듯 커지는 바람
+  const suck = (o, t, dur, f0, f1, amp) => noise(o, t, dur, { a: dur * .96, d: .012, f0, f1, glide: dur * .6, q: 2.2, amp, am: .35, amHz: 23 });
+  const choir = (o, t, dur, fs, amp) => fs.forEach((f, i) => voice(o, t + i * .012, dur, () => f, [[760, 820, 4, 1], [1180, 1250, 5, .6], [2800, 2900, 6, .25]], amp, { vib: .007, breath: .1, a: .05, duty: .36 }));
+  const glitter = (o, t, dur, n, amp) => { for (let i = 0; i < n; i++) { const f = PENTA[rnd() * 8 | 0] * (rnd() < .5 ? 2 : 1); modal(o, t + rnd() * dur, [[f, .05, .7], [f * 2.01, .03, .3]], amp * R(.4, 1)); } };
+  const STAR = {
+    fingerX: v => { const o = mk(.45); click(o, 0, .9, 3600); thump(o, 0, 320, 92, .016, .034, 1.1, 1.3); bell(o, .002, PENTA[v], .085, .5); noise(o, 0, .05, { d: .008, f0: 2400, q: 1, amp: .5 }); return fin(o, .6, 1.3); },
+    fingerS: () => { const o = mk(1.9); thump(o, 0, 150, 30, .05, .3, 1.7, 2.4); click(o, 0, 2.6, 2600); noise(o, 0, .5, { d: .07, type: 'lp', f0: 5200, f1: 200, glide: .05, q: .7, amp: 1.7 }); [523.3, 659.3, 784, 1046.5].forEach((f, i) => bell(o, .01 + i * .022, f, .42, .34)); choir(o, .03, 1.2, [523.3, 784], .16); glitter(o, .12, .7, 9, .18); return fin(o, .98, 2.3); },
+    pyongX: v => {
+      const o = mk(.6), b = [1, 1.1, .92, 1.19][v % 4]; click(o, 0, 1.8, 2600); thump(o, 0, 190, 50, .026, .085, 1.15, 2);
+      voice(o, .004, .2, u => b * (290 + 640 * Math.sin(Math.min(1, u * 1.3) * Math.PI * .6)), [[950, 2000, 5, .95], [2300, 3300, 6, .55]], 1.6, { breath: .15, a: .004, duty: .24 });
+      voice(o, .215, .17, u => b * (800 - 360 * u), [[1700, 1000, 5, .75], [3000, 2400, 6, .35]], .8, { breath: .26, a: .01, duty: .24 });
+      modal(o, 0, [[742 * b, .13, .5], [1133 * b, .1, .45], [1917 * b, .07, .4], [3080 * b, .04, .3]], .75); return fin(o, .86, 1.9);
+    },
+    pyongS: () => { // 납작: 뿌웅 눌렸다가 0.3초 뒤 뾰용 튀어 오른다
+      const o = mk(1.1); thump(o, 0, 130, 27, .05, .26, 1.8, 2.6); click(o, 0, 2.4, 2200); noise(o, 0, .3, { d: .04, type: 'lp', f0: 3800, f1: 260, q: .7, amp: 1.4 });
+      voice(o, .01, .3, u => 620 - 430 * Math.pow(u, .6), [[1500, 600, 5, 1], [2900, 1500, 6, .5]], .95, { breath: .2, a: .005, duty: .26, vib: .03 });
+      sweep(o, .31, .4, 240, 1250, .8, { pow: .7, d: .22, vib: .16, hz: 19 }); voice(o, .31, .2, u => 420 + 900 * u, [[1400, 2900, 5, .8], [3000, 3900, 6, .4]], .5, { breath: .15, a: .004, duty: .22 }); thump(o, .31, 220, 90, .02, .05, .9);
+      return fin(o, .95, 2);
+    },
+    pawX: v => {
+      const o = mk(.42), b = [1, 1.09, .93, 1.15][v % 4]; thump(o, 0, 190, 52, .024, .075, 1.7, 2); click(o, 0, .8, 2000); noise(o, 0, .08, { d: .014, type: 'lp', f0: 2200, f1: 400, q: .7, amp: 1.1 });
+      for (let i = 0; i < 3; i++) noise(o, .004 + i * .017, .05, { a: .004, d: .011, f0: 7200, f1: 2600, q: 1.1, amp: 1 });
+      voice(o, .012, .3, u => b * (168 - 74 * u) * (1 + .09 * Math.sin(u * 95)), [[560, 380, 3, 1], [1350, 900, 4, .7], [2700, 2100, 5, .3]], .62, { breath: .5, a: .014, duty: .42 }); return fin(o, .8, 1.8);
+    },
+    pawS: () => { // 크앙!
+      const o = mk(1); thump(o, 0, 170, 38, .035, .17, 1.5, 2.2); for (let i = 0; i < 3; i++) { noise(o, .01 + i * .05, .16, { a: .006, d: .034, f0: 8600, f1: 1500, glide: .05, q: 1.3, amp: 1.7 }); click(o, .01 + i * .05, 1.1, 6400); }
+      voice(o, 0, .72, u => (118 + 130 * Math.sin(Math.min(1, u * 1.5) * Math.PI)) * (1 + .12 * Math.sin(u * 190)), [[640, 480, 2.6, 1.1], [1180, 980, 3.4, .8], [2600, 2200, 5, .4]], .95, { breath: .7, a: .03, duty: .4 }); return fin(o, .95, 2.6);
+    },
+    batX: v => {
+      const o = mk(1), b = R(.97, 1.04); click(o, 0, 4, 5600); modal(o, 0, [[742 * b, .07, .6], [1487 * b, .2, .5], [1494 * b, .17, .3], [2990 * b, .15, .5], [4660 * b, .1, .4], [6480 * b, .055, .3]], 1); thump(o, 0, 180, 48, .02, .11, 1.9, 2.2); noise(o, 0, .1, { d: .013, f0: 4200, f1: 1800, q: .8, amp: 1.2 }); glitter(o, .05, .35, 6, .16); return fin(o, .95, 2.2);
+    },
+    batS: v => { const o = mk(.6); thump(o, 0, 270, 62, .022, .08, 1.3, 1.9); click(o, 0, 1.8, 2600); modal(o, 0, [[411, .05, .8], [873, .035, .8], [1560, .02, .5]], 1); bell(o, .003, 784, .14, .75); bell(o, .003, 1175, .11, .5); return fin(o, .86, 1.8); },
+    katanaX: v => {
+      const o = mk(1.1), b = R(.985, 1.02); noise(o, 0, .22, { a: .02, d: .036, f0: 2000, f1: 10000, glide: .04, q: 1.5, amp: 1.2 }); sweep(o, .004, .2, 900, 4200, .22, { d: .09 });
+      modal(o, .014, [[2093 * b, .3, .3], [2100 * b, .26, .24], [3136 * b, .3, .32], [3150 * b, .24, .2], [4186 * b, .24, .28], [6272 * b, .16, .22], [8372 * b, .09, .14]], .75); return fin(o, .64, 1.2);
+    },
+    cutX: v => { const o = mk(.95); click(o, 0, 1.9, 8000); noise(o, 0, .16, { d: .026, f0: 9200, f1: 2400, q: .9, amp: 1.5 }); thump(o, 0, 240, 40, .02, .14, 1.5, 2); crunch(o, 0, { n: 42, dur: .13, lo: 2600, hi: 10500, amp: 1 }); bell(o, .006, [1568, 1760, 2093][v % 3], .2, .3); bell(o, .03, [2349.3, 2637, 3136][v % 3], .17, .2); return fin(o, .93, 2); },
+    katanaS: () => { const o = mk(.8); bell(o, 0, 4186, .22, .5); bell(o, .002, 3136, .26, .35); click(o, 0, 1.2, 8600); thump(o, 0, 90, 40, .06, .16, .9); suck(o, .02, .38, 500, 5200, 1); sweep(o, .02, .38, 180, 720, .2, { a: .3, wave: .3 }); return fin(o, .62, 1.3); }, // 시간이 멎는 소리
+    panX: v => {
+      const o = mk(2.7), b = [1, 1.06, .945][v % 3], M = []; for (const [f, d, a] of [[131, .95, .36], [196.5, .85, .36], [262, .75, .55], [393, .6, .8], [524, .52, .85], [668, .42, .75], [842, .36, .75], [1121, .28, .8], [1497, .2, .8], [2230, .13, .75], [3340, .075, .7], [4480, .04, .5]]) M.push([f * b, d, a], [f * b * 1.007 + .9, d * .9, a * .75]);
+      modal(o, 0, M, .46); thump(o, 0, 190, 52, .022, .1, 1, 2); click(o, 0, 2.4, 3800); noise(o, .01, 1.2, { a: .08, d: .28, f0: 1200, f1: 4200, glide: .12, q: 1.3, amp: .8 }); return fin(o, .97, 3);
+    },
+    panS: v => { const o = mk(.9); for (const [f, a] of [[196, .5], [392, .55], [588, .5], [785, .45], [1176, .3], [1568, .18]]) { sweep(o, 0, .85, f, f * .995, a * .5, { a: .028, d: .2, vib: .004 }); sweep(o, 0, .85, f * 1.011, f * 1.006, a * .4, { a: .028, d: .2 }); } thump(o, 0, 120, 52, .03, .06, .6); bell(o, .01, PENTA[[0, 2, 3, 5][v % 4]], .16, .3); return fin(o, .62, 1.4); },
+    fuseX: () => { const o = mk(.55); noise(o, 0, .5, { a: .02, hold: .3, d: .07, type: 'hp', f0: 4800, q: 1, amp: .3, am: .8, amHz: 61 }); crunch(o, 0, { n: 70, dur: .46, lo: 4200, hi: 11000, d0: .0006, d1: .002, pow: 1, fall: 0, amp: .8 }); sweep(o, .03, .45, 620, 2300, .2, { a: .1, vib: .02, hz: 30 }); return fin(o, .36, 1); },
+    dynamiteX: v => {
+      const o = mk(2); thump(o, 0, 155, 31, .07, .25, 1.5, 2.6); click(o, 0, 3, 2600); noise(o, 0, .6, { d: .09, f0: 6400, f1: 1300, glide: .09, q: .7, amp: 3.1 }); noise(o, 0, 1, { a: .002, d: .15, type: 'lp', f0: 7600, f1: 200, glide: .09, q: .75, amp: 1.8 });
+      for (let i = 0; i < 64; i++) { const u = Math.pow(rnd(), 1.15), t = .13 + u * 1.45; grain(o, t, X(2800, 9800), X(.001, .0035), 1.5 * Math.exp(-u * 1.7) * R(.4, 1)); } glitter(o, .14, 1, 12, .3); return fin(o, .99, 2.9); // 타다닥 터지는 불꽃
+    },
+    launch: () => { const o = mk(.36); sweep(o, 0, .34, 820, 3100, .5, { pow: .8, a: .03, d: .3, vib: .03, hz: 34 }); noise(o, 0, .34, { a: .05, d: .12, f0: 1800, f1: 5200, q: 1.5, amp: .5 }); return fin(o, .26, 1.1); },
+    dynamiteS: v => { const o = mk(1.1); thump(o, 0, 250, 56, .03, .08, 1.6, 2.2); click(o, 0, 2, 3600); noise(o, 0, .3, { d: .05, f0: 5600, f1: 1000, glide: .05, q: .7, amp: 1.5 }); for (let i = 0; i < 26; i++) { const u = rnd(); grain(o, .07 + u * .8, X(3200, 10000), X(.001, .003), 1.2 * Math.exp(-u * 2)); } bell(o, .005, PENTA[[0, 2, 3, 4, 5][v % 5]], .13, .34); return fin(o, .84, 2); },
+    sawX: v => { // 전기가 흐르는 한 박자
+      const o = mk(.15), f = 98 + v * 5; let p = 0; for (let i = 0; i < o.length; i++) { const u = i / o.length; p += f / SR; const m = Math.sin(TAU * p * 2.01); o[i] = Math.tanh((Math.sin(TAU * p + 3.2 * m) + .7 * Math.sin(TAU * p * 5 + 2 * m)) * 1.9) * .6 * Math.min(1, i / 50) * Math.exp(-u * 2.2); }
+      noise(o, 0, .14, { d: .045, f0: 5200, f1: 2600, q: 2.4, amp: 1, am: .9, amHz: 236 }); crunch(o, 0, { n: 12, dur: .08, lo: 3000, hi: 9500, d1: .003, amp: .8, pow: 1.2 }); thump(o, 0, 130, 62, .02, .028, .9); return fin(o, .6, 1.5);
+    },
+    revX: () => { const o = mk(.6); sweep(o, 0, .55, 62, 200, .5, { pow: .5, a: .02, wave: .8 }); sweep(o, .02, .5, 260, 1700, .55, { pow: .6, a: .06, wave: .4, vib: .03, hz: 27 }); noise(o, 0, .5, { a: .12, d: .12, f0: 600, f1: 4200, q: 2, amp: .5, am: .8, amHz: 120 }); return fin(o, .4, 1.3); },
+    sawS: () => { const o = mk(1.3); click(o, 0, 2, 7800); noise(o, 0, .5, { d: .09, f0: 10000, f1: 1100, glide: .12, q: 2.2, amp: 2 }); sweep(o, 0, .55, 2900, 120, .8, { pow: .55, d: .2, wave: .5 }); thump(o, 0, 190, 34, .05, .22, 1.7, 2.4); modal(o, .01, [[1568, .26, .3], [2349.3, .22, .28], [3136, .18, .24], [4699, .1, .18]], .7); return fin(o, .93, 2.1); },
+    fallX: () => { const o = mk(.34); sweep(o, 0, .32, 1150, 150, .7, { pow: .8, a: .02, vib: .05, hz: 24 }); suck(o, 0, .3, 200, 1500, .6); return fin(o, .3, 1.1); },
+    anvilX: v => {
+      const o = mk(2.2), b = R(.97, 1.03), M = []; for (const [f, d, a] of [[214, .5, .6], [322, .44, .65], [548, .34, .8], [869, .26, .8], [1305, .18, .8], [1942, .12, .7], [3010, .07, .65], [4620, .04, .5]]) M.push([f * b, d, a], [f * b * 1.009, d * .85, a * .6]);
+      thump(o, 0, 125, 25, .05, .34, 1.4, 2.8); click(o, 0, 4, 3200); modal(o, 0, M, .8); noise(o, 0, .5, { d: .06, type: 'lp', f0: 5600, f1: 180, glide: .05, q: .7, amp: 1.7 }); return fin(o, .99, 2.6);
+    },
+    anvilS: () => { const o = mk(2.3); suck(o, 0, .5, 220, 3200, 1.3); sweep(o, 0, .5, 46, 240, .5, { a: .46, pow: 1.6, wave: .2 }); thump(o, .5, 210, 21, .06, .46, 2, 3); click(o, .5, 2.6, 2400); noise(o, .5, 1.2, { a: .002, d: .16, type: 'lp', f0: 6500, f1: 130, glide: .08, q: .8, amp: 1.9 }); [130.8, 196, 311.1, 466.2].forEach(f => bell(o, .505, f, .42, .24)); return fin(o, .97, 2.5); }, // 0.5초 동안 빨아들인 뒤 터진다
+    bbgunX: v => { const o = mk(.24), f = PENTA[v]; sweep(o, 0, .07, f * 2.4, f * .5, .9, { pow: .6, d: .03, wave: .25 }); bell(o, .002, f, .05, .42); click(o, 0, .9, 6000); thump(o, 0, 280, 105, .009, .017, .7, 1.3); return fin(o, .54, 1.5); },
+    bbgunS: v => { const o = mk(.5), f = PENTA[v]; click(o, 0, 1.3, 5200); thump(o, 0, 430, 120, .014, .04, 1.3, 1.5); bell(o, .002, f, .12, .7); bell(o, .002, f * 1.5, .08, .3); crunch(o, 0, { n: 18, dur: .07, lo: 3800, hi: 10500, amp: .7 }); return fin(o, .7, 1.6); },
+    zapX: () => { const o = mk(.42); noise(o, 0, .36, { a: .15, d: .07, f0: 700, f1: 9000, glide: .15, q: 2, amp: .9, am: 1, amHz: 104 }); sweep(o, 0, .32, 150, 1500, .3, { a: .2, wave: .8, vib: .06, hz: 40 }); for (let i = 0; i < 46; i++) grain(o, Math.sqrt(rnd()) * .3, X(2500, 11000), .0016, rnd() * 1.4); return fin(o, .46, 1.5); },
+    thunderX: v => {
+      const o = mk(2.3); click(o, 0, 3, 7000); thump(o, 0, 175, 29, .05, .3, 2, 2.8); noise(o, 0, .25, { d: .04, type: 'hp', f0: 2600, q: .8, amp: 1.4 }); for (let i = 0; i < 48; i++) { const t = Math.pow(rnd(), 1.5) * .4; grain(o, t, X(1400, 10500), X(.001, .004), 2.1 * Math.exp(-t * 5)); }
+      power(o, .004, 1.5, v % 2 ? [55, 82.4, 110, 164.8] : [65.4, 98, 130.8, 196], 1.5, { d: .34 }); noise(o, .08, 2.1, { a: .05, d: .42, type: 'lp', f0: 560, f1: 85, glide: .4, q: .9, amp: 1.5, am: .6, amHz: 11 }); return fin(o, .99, 2.7);
+    },
+    thunderS: v => { const o = mk(.9); click(o, 0, 2.6, 7600); thump(o, 0, 220, 46, .022, .1, 1.6, 2); noise(o, 0, .14, { d: .022, type: 'hp', f0: 3000, q: .8, amp: 1.3 }); for (let i = 0; i < 26; i++) { const t = Math.pow(rnd(), 1.4) * .2; grain(o, t, X(1800, 11000), X(.001, .003), 1.8 * Math.exp(-t * 9)); } power(o, .002, .5, [[130.8, 196], [146.8, 220], [164.8, 246.9]][v % 3], .9, { d: .1, lp: 3600 }); return fin(o, .84, 2.2); },
+    roarX: () => { const o = mk(.8); noise(o, 0, .76, { a: .58, d: .1, f0: 240, f1: 1900, glide: .5, q: 1.1, amp: 1, am: .3, amHz: 19 }); sweep(o, 0, .74, 1500, 170, .34, { a: .3, vib: .02, hz: 11 }); choir(o, .05, .65, [392, 523.3], .1); return fin(o, .52, 1.4); },
+    meteorX: v => {
+      const o = mk(2.9); thump(o, 0, 135, 23, .12, .5, 1.8, 3); thump(o, 0, 330, 58, .03, .1, 1.3, 2); click(o, 0, 2.8, 2200); noise(o, 0, .8, { d: .12, f0: 6600, f1: 700, glide: .12, q: .7, amp: 2.2 }); noise(o, 0, 2.7, { a: .002, d: .32, type: 'lp', f0: 8800, f1: 140, glide: .13, q: .7, amp: 2 });
+      [130.8, 196, 261.6, 392, 523.3].forEach(f => bell(o, .004, f * (v ? 1.122 : 1), .6, .3)); crunch(o, .1, { n: 70, dur: 1.6, lo: 300, hi: 3400, d0: .002, d1: .01, amp: .6, pow: 1.5 }); return fin(o, 1, 3);
+    },
+    meteorS: () => { // 초신성: 0.6초 동안 쪼그라들었다가 하얗게 터진다
+      const o = mk(3.2); suck(o, 0, .6, 380, 7600, 1.5); sweep(o, 0, .6, 190, 2100, .34, { a: .55, pow: 1.5 }); thump(o, .6, 140, 20, .15, .6, 2, 3.2); click(o, .6, 3.2, 3000); noise(o, .6, .9, { d: .15, f0: 9800, f1: 600, glide: .16, q: .7, amp: 2.4 }); noise(o, .6, 2.5, { a: .002, d: .42, type: 'lp', f0: 9000, f1: 120, glide: .18, q: .7, amp: 1.9 });
+      [523.3, 784, 1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(o, .605 + i * .035, f, .55, .24)); choir(o, .62, 1.6, [392, 523.3, 659.3], .13); glitter(o, .8, 1.5, 16, .2); return fin(o, 1, 2.8);
+    },
+    ascend: () => { // 무기가 초월하는 순간
+      const o = mk(2.6); [523.3, 587.3, 659.3, 784, 880, 1046.5, 1174.7, 1318.5].forEach((f, i) => bell(o, i * .045, f, .16, .36)); suck(o, 0, .4, 500, 7000, .8); thump(o, .4, 150, 30, .07, .34, 1.9, 2.4); click(o, .4, 2, 6400); [523.3, 784, 1046.5, 1318.5, 2093].forEach(f => bell(o, .4, f, .6, .3)); choir(o, .4, 1.7, [523.3, 659.3, 784], .2); glitter(o, .5, 1.3, 14, .2); return fin(o, .9, 1.9);
+    }
+  };
+
   // ───────── 말랑이와 연출 ─────────
   const ETC = {
     squish: v => { const o = mk(.24); squelch(o, 0, .2, X(900, 1500), X(260, 420), 1); thump(o, 0, 190, 95, .03, .04, .5); return fin(o, .5, 1.3); },
@@ -276,7 +374,19 @@ const Synth = (() => {
   const add = (name, n, fn) => { for (let v = 0; v < n; v++) jobs.push([name, v, () => fn(v)]); };
   for (const k of ['finger', 'squish', 'poke', 'pop', 'crit', 'sub', 'land', 'boing', 'coin', 'tab', 'buy', 'deny', 'unlock', 'pyong', 'paw', 'meow', 'bat', 'whoosh', 'pan', 'katana', 'cut', 'found', 'fever', 'boss', 'fuse', 'dynamite', 'saw', 'rev', 'sizzle', 'fall', 'anvil', 'bbgun', 'zap', 'thunder', 'roar', 'meteor', 'melt']) add(k, VAR[k] || 1, WPN[k] || ETC[k]);
   const matJobs = m => { const j = []; [5, 5, 3].forEach((n, lv) => { for (let v = 0; v < n; v++) j.push([m + lv, v, () => MAT[m](lv)]); }); for (let v = 0; v < 6; v++) j.push([m + 'T', v, () => { const o = mk(.2); TICK[m](o); return fin(o, .4, 1); }]); return j; };
-  return { SR, jobs, matJobs, MATS, bgm, room };
+  // 초월판은 그 무기를 초월했을 때만 굽는다
+  const STARV = { fingerX: 8, pyongX: 4, pawX: 4, batX: 3, batS: 1, katanaX: 2, cutX: 3, panX: 3, panS: 4, dynamiteX: 2, dynamiteS: 5, sawX: 5, anvilX: 2, bbgunX: 8, bbgunS: 8, thunderX: 2, thunderS: 3, meteorX: 2 }, KIT = { katana: ['katanaX', 'cutX', 'katanaS'], dynamite: ['fuseX', 'dynamiteX', 'launch', 'dynamiteS'], saw: ['revX', 'sawX', 'sawS'], anvil: ['fallX', 'anvilX', 'anvilS'], thunder: ['zapX', 'thunderX', 'thunderS'], meteor: ['roarX', 'meteorX', 'meteorS'], ascend: ['ascend'] };
+  const starJobs = id => (KIT[id] || [id + 'X', id + 'S']).flatMap(n => Array.from({ length: STARV[n] || 1 }, (_, v) => [n, v, () => STAR[n](v)]));
+  // 긴 소리는 한 번에 굽지 않고 한 층씩 나눠 굽는다. 적는 동안(tape)에는 악기가 바로 그리지 않고 할 일만 남긴다
+  let tape = null; const defer = f => (...a) => { if (!tape) return f(...a); tape.push(() => f(...a)); };
+  thump = defer(thump); modal = defer(modal); noise = defer(noise); crunch = defer(crunch); voice = defer(voice); sweep = defer(sweep); power = defer(power); fin = defer(fin);
+  // 소리마다 씨앗이 정해져 있어서 어떤 순서로 굽든, 몇 번을 켜든 늘 같은 소리와 크기가 나온다
+  const plant = n => { seed = n % 2147483646 + 1; rnd(); rnd(); rnd(); };
+  const layers = ([n, v, f], salt = SALT) => {
+    let s = salt + v * 7919; for (const c of n) s = (s * 31 + c.charCodeAt(0)) % 2147483647; const todo = tape = []; plant(s); try { f(); } finally { tape = null; }
+    return todo.map((g, i) => () => { plant(s + (i + 1) * 104729); return g(); });
+  };
+  return { SR, jobs, matJobs, starJobs, layers, MATS, bgm, room };
 })();
 
 // ───────── 재생기 ─────────
@@ -284,14 +394,22 @@ const Sfx = (() => {
   const raw = {}, buf = {}, rr = {}; let ctx, bus, wet, comp, out, music, musicSrc, musicLp, live = 0, tries = 0;
   const vol = { sfx: .9, bgm: .35 };
   const done = new Set();
-  const run = ([n, v, f]) => { (raw[n] = raw[n] || [])[v] = f(); };
+  const put = (n, v, d) => { (raw[n] = raw[n] || [])[v] = d; }, run = j => { let d; for (const f of Synth.layers(j)) d = f(); put(j[0], j[1], d); };
+  // 한 층 굽기. cur는 굽다 만 소리
+  let cur = null; function step() { if (!cur) { const j = queue.shift(), todo = Synth.layers(j); if (!todo.length) return; cur = { n: j[0], v: j[1], todo }; } const c = cur, f = c.todo.shift(); if (!c.todo.length) cur = null; const d = f(); if (!cur) put(c.n, c.v, d); }
   // 첫 탭 전에 미리 구워 둔다. 화면이 멈추지 않게 조금씩
   let queue = [...Synth.matJobs('wax').slice(0, 13), ...Synth.jobs, ...Synth.matJobs('wax').slice(13)];
   const need = m => { if (!done.has(m)) { done.add(m); if (m !== 'wax') queue.unshift(...Synth.matJobs(m)); } };
+  // 초월판 소리. 손에 든 무기 것은 맨 먼저 굽고, 나머지(rest)는 손을 쉬는 동안 굽는다
+  const spare = new Set(), want = (id, rest) => {
+    const js = Synth.starJobs(id), k = new Set(js.map(j => j[0])), mine = done.has('*' + id) ? queue.filter(j => k.has(j[0])) : js, others = queue.filter(j => !k.has(j[0])); done.add('*' + id);
+    for (const n of k) rest ? spare.add(n) : spare.delete(n); queue = rest ? [...others, ...mine] : [...mine, ...others];
+  };
   let tune = null;
-  function pump(ms = 6) {
-    const t = performance.now(); while (queue.length && performance.now() - t < ms) run(queue.shift());
-    if (!queue.length && ctx && vol.bgm > 0 && !musicSrc) { if (!tune) tune = Synth.bgm(); while (tune.steps.length && performance.now() - t < ms) tune.steps.shift()(); if (!tune.steps.length) startMusic(); }
+  function pump(ms = 6, rest) {
+    const t = performance.now(), go = () => performance.now() - t < ms, hot = () => cur || queue.length && !spare.has(queue[0][0]); while (hot() && go()) step(); if (hot()) return;
+    if (ctx && vol.bgm > 0 && !musicSrc) { if (!tune) tune = Synth.bgm(); while (tune.steps.length && go()) tune.steps.shift()(); if (!tune.steps.length) startMusic(); }
+    else if (rest) while (queue.length && go()) step();
   }
   function init() {
     if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => { }); return; }
@@ -315,11 +433,11 @@ const Sfx = (() => {
     musicSrc = ctx.createBufferSource(); musicSrc.buffer = b; musicSrc.loop = true; musicSrc.connect(musicLp); musicSrc.start();
   }
   function setVol() { if (!ctx) return; bus.gain.setTargetAtTime(vol.sfx * 1.05, ctx.currentTime, .02); music.gain.setTargetAtTime(vol.bgm * .5, ctx.currentTime, .05); }
-  function play(name, { g = 1, rate = 1, pan = 0, at = 0, jit = .04 } = {}) {
+  function play(name, { g = 1, rate = 1, pan = 0, at = 0, jit = .04, v: nth } = {}) {
     if (!ctx || vol.sfx <= 0 || ctx.state === 'closed') return;
     if (live > 40 && g < .5 || live > 8 && ctx.state !== 'running') return;
-    if (!raw[name] || !raw[name].length) { const i = queue.findIndex(j => j[0] === name); if (i < 0) return; run(queue.splice(i, 1)[0]); }
-    const list = raw[name], n = list.length; let v = (Math.random() * n) | 0; if (n > 1 && v === rr[name]) v = (v + 1) % n; rr[name] = v;
+    if (!raw[name] || !raw[name].length) { if (cur && cur.n === name) while (cur) step(); else { const i = queue.findIndex(j => j[0] === name); if (i < 0) return; run(queue.splice(i, 1)[0]); } }
+    const list = raw[name], n = list.length; let v = (Math.random() * n) | 0; if (n > 1 && v === rr[name]) v = (v + 1) % n; if (nth !== undefined) v = nth % n; rr[name] = v;
     let d = list[v]; if (!d) { d = list.find(Boolean); v = list.indexOf(d); }
     const id = name + v; let b = buf[id]; if (!b) { b = buf[id] = ctx.createBuffer(1, d.length, Synth.SR); b.copyToChannel(d, 0); }
     const s = ctx.createBufferSource(), a = ctx.createGain(); s.buffer = b; s.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jit); a.gain.value = g * (1 - Math.random() * .08);
@@ -332,6 +450,6 @@ const Sfx = (() => {
   const sleep = on => { if (ctx) (on ? ctx.suspend() : ctx.resume()).catch(() => { }); };
   // 소리는 덤이다. 어떤 기기에서 무슨 오류가 나도 게임 진행까지 막지 않는다
   let told = false; const safe = f => (...a) => { try { return f(...a); } catch (e) { if (!told) { told = true; console.warn('소리 오류', e); } } };
-  return { init: safe(init), play: safe(play), duck: safe(duck), fever: safe(fever), need, pump: safe(pump), vol, setVol: safe(setVol), sleep: safe(sleep), get on() { return !!ctx; } };
+  return { init: safe(init), play: safe(play), duck: safe(duck), fever: safe(fever), need, want, pump: safe(pump), vol, setVol: safe(setVol), sleep: safe(sleep), get on() { return !!ctx; } };
 })();
 if (typeof module !== 'undefined') module.exports = { Synth };

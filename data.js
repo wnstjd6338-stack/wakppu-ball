@@ -43,6 +43,28 @@ const SQUISH = [
   { id: 'star', name: '별사탕', mat: 5, ramp: ['#cf8a16', '#f5bd2e', '#ffe873', '#fffbe0'], mouth: 'm_open', top: 't_star', cheek: '#ff9c40', paint: 'sparkle' }
 ];
 
+// ───────── 초월 ─────────
+// 운석까지 산 뒤 온기로 여는 별자리. 별 하나마다 그 무기 피해 ×STAR_UP, 모든 무기 피해 ×STAR_ALL, 녹일 때 얻는 온기 +STAR_HEAT
+const STAR_COST = [45, 80, 130, 210, 320], STAR_UP = 2.5, STAR_ALL = 1.12, STAR_HEAT = .08, CORE = 1.5;
+// SKILL은 전용 기술이 평소 피해에 보태는 몫. 별 0개부터 5개까지
+const starMul = l => l ? 4 * Math.pow(STAR_UP, l - 1) : 1, SKILL = [0, .6, .8, 1.05, 1.35, 1.7];
+// even 무엇을 초월해도 운석급이 되게 맞춘 배수, every 기운이 차기까지 때리는 횟수(빨리 휘두르면 그만큼 늘어난다), per 그 사이 평소 타격의 양, n 별마다 몇 번 나눠 때리는지
+// hit 기술이 꽂힐 때의 손맛(WEAPONS와 같은 칸), col 대표 색 밝은 쪽부터
+const STARS = [
+  { name: '신의 손가락', even: 1.85e15, every: 12, per: 24, n: [1, 1, 2, 2, 3], hit: { rad: 34, stop: .15, shake: 12, cd: .6, word: '콕!' }, col: ['#ffffff', '#fff5c4', '#ffe05c'], note: '기운이 차면 하늘에서 거대한 손가락이 내려와요.' },
+  { name: '100톤 뿅망치', even: 8e13, every: 5, per: 8, n: [1, 1, 2, 2, 3], hit: { rad: 36, stop: .16, shake: 13, cd: .6, word: '뿌웅!' }, col: ['#ffffff', '#ff9fbb', '#ff5060'], note: '기운이 차면 공을 납작하게 눌렀다가 튕겨 올려요.' },
+  { name: '백호 펀치', even: 3.7e12, every: 6, per: 24, n: [3, 3, 4, 4, 5], hit: { rad: 9, line: 1, stop: .045, shake: 6, cd: .3, word: '크앙!' }, col: ['#ffffff', '#8ae7f2', '#38a8da'], note: '기운이 차면 호랑이 발톱이 공을 길게 찢어요.' },
+  { name: '은하 배트', even: 1.2e11, every: 4, per: 9.2, n: [3, 4, 5, 6, 7], hit: { rad: 22, stop: .05, shake: 7, cd: .3, word: '퉁!' }, col: ['#ffffff', '#c09bf3', '#ff9fbb'], note: '기운이 차면 공이 벽 사이를 튕기며 부서져요.' },
+  { name: '월광검', even: 6e9, every: 4, per: 6.4, n: [5, 6, 7, 8, 9], hit: { rad: 8, line: 1, stop: .03, shake: 5, cd: .3, word: '서걱!' }, col: ['#ffffff', '#8ae7f2', '#7d50c8'], note: '기운이 차면 시간을 멈추고 한꺼번에 베어요.' },
+  { name: '태양 프라이팬', even: 3e8, every: 1, per: 1.74, n: [2, 3, 3, 4, 4], hit: { rad: 40, stop: .03, shake: 4, cd: .3, word: '땡!' }, col: ['#ffffff', '#ffe05c', '#ff9c40'], note: '칠 때마다 징처럼 울려서 껍질이 계속 떨어져요.' },
+  { name: '불꽃놀이 다발', even: 8.9e6, every: 1, per: 1.9, n: [3, 4, 5, 6, 7], hit: { rad: 20, stop: .03, shake: 6, cd: .3, word: '펑!' }, col: ['#ffffff', '#ff5060', '#97e455'], note: '터질 때마다 축포가 줄줄이 날아와 박혀요.' },
+  { name: '플라스마 톱', even: 4.9e5, every: 18, per: 36, n: [1, 1, 2, 2, 3], hit: { rad: 12, line: 1, stop: .07, shake: 9, cd: .4, word: '촤악!' }, col: ['#ffffff', '#ff9fbb', '#ef628e'], note: '기운이 차면 광선이 공을 통째로 꿰뚫어요.' },
+  { name: '블랙홀 모루', even: 2.3e4, every: 1, per: 1.6, n: [1, 1, 1, 1, 1], hit: { rad: 44, stop: .12, shake: 12, cd: .6, word: '쿠웅!' }, col: ['#e9d6ff', '#c09bf3', '#7d50c8'], note: '블랙홀이 흩어진 파편을 빨아들였다가 터져요.' },
+  { name: '별사탕 기관총', even: 500, every: 24, per: 48, n: [5, 6, 7, 8, 10], hit: { rad: 13, stop: .018, shake: 3, cd: .2, word: '펑!' }, col: ['#ffffff', '#ffe05c', '#ff9fbb'], note: '기운이 차면 별사탕이 한꺼번에 날아가 박혀요.' },
+  { name: '뇌신의 망치', even: 29, every: 1, per: 1.75, n: [3, 4, 5, 6, 7], hit: { rad: 18, stop: .03, shake: 6, cd: .3, word: '번쩍!' }, col: ['#ffffff', '#ffe05c', '#8ae7f2'], note: '먹구름이 공을 따라다니며 벼락을 떨어뜨려요.' },
+  { name: '떨어지는 토성', even: 1, every: 1, per: 1.9, n: [1, 1, 1, 1, 1], hit: { rad: 70, stop: .2, shake: 20, cd: 1, word: '콰광!' }, col: ['#ffffff', '#ffe9b8', '#ff9c40'], note: '부딪친 자리가 쪼그라들었다가 초신성으로 터져요.' }
+];
+
 // ───────── 특성나무 ─────────
 // 줄기는 무기 열둘, 짝수 무기의 왼쪽으로는 손맛 가지, 홀수 무기의 오른쪽으로는 살림과 조수 가지가 뻗는다.
 // 땅속 뿌리는 온기로 키우고 녹여도 남는다. x, y 한 칸은 30픽셀이고 위쪽이 음수.
@@ -64,7 +86,7 @@ const NODES = [], NODE = {};
     ['달군 프라이팬', 'x_burn', '맞은 공이 3초 동안 지글지글 녹아요.', '앞뒤로 땡', 'x_flip', '반대편에서 한 번 더 때릴 때가 있어요.', l => '확률 ' + l * 25 + '%'],
     ['다발 묶음', 'x_bundle', '큰 폭발 뒤에 작은 폭발이 세 번 따라와요.', '짧은 심지', 'x_fuse', '더 빨리 터지고 더 자주 던져요.', l => '간격 -' + l * 14 + '%'],
     ['과열', 'x_heat', '계속 갈수록 톱날이 달아올라 최대 2.5배까지 세져요.', '톱밥 모으기', 'x_dust', '전기톱으로 부수면 조각이 더 나와요.', l => '조각 +' + l * 30 + '%'],
-    ['두 번 쿵', 'x_twice', '튕겨 올랐다가 한 번 더 내려앉아요.', '더 무겁게', 'x_weight', '공에 남은 체력만큼 추가로 아파요.', l => '남은 체력의 ' + l * 4 + '%'],
+    ['두 번 쿵', 'x_twice', '튕겨 올랐다가 한 번 더 내려앉아요.', '더 무겁게', 'x_weight', '공에 남은 체력만큼 더 아파요. 한 방의 1.5배까지요.', l => '남은 체력의 ' + l * 4 + '%'],
     ['쌍권총', 'x_dual', '양쪽에서 두 줄기로 쏟아부어요.', '은구슬', 'x_silver', '기관총의 급소 확률이 올라요.', l => '+' + l * 8 + '%p'],
     ['연쇄 번개', 'x_chain', '번개가 껍질을 타고 세 번 더 튀어요.', '과전압', 'x_volt', '때릴 때마다 피버 게이지를 채워요.', l => '한 방에 +' + l * 4 + '%'],
     ['유성우', 'x_rain', '큰 운석 뒤로 작은 운석 셋이 쏟아져요.', '크레이터', 'x_crater', '넘친 피해가 다음 공까지 이어져요.', l => '넘친 피해의 ' + l * 20 + '%']
@@ -121,6 +143,9 @@ const NODES = [], NODE = {};
   rt('gold', 2.75, 2.2, 'rich', 'i_shard', '황금 예감', '황금 왁뿌볼이 더 자주 나와요.', 12, l => 2 + l * 2, l => 3 + l + '%');
   rt('head', 0, 3.55, 'melt', 'i_fast', '단골 지름길', '녹인 뒤 더 높은 단계에서 시작해요.', 20, l => 3 + l * 3, l => 1 + l * 3 + '단계부터');
   rt('seed', 1.45, 4.1, 'head', 'i_seed', '씨앗 주머니', '녹인 뒤 조각을 조금 갖고 시작해요.', 9, l => 2 + l * 2, l => { const n = l ? 200 * Math.pow(8, l - 1) : 0; return '조각 ' + (n < 1e4 ? n : n < 1e8 ? Math.round(n / 1e4) + '만' : +(n / 1e8).toFixed(1) + '억') + '개'; });
+  // 밤하늘: 운석까지 산 뒤 온기로 무기를 초월한다. 열두 별이 둥글게 모여 왁뿌볼 자리가 된다
+  WEAPONS.forEach((w, i) => { const a = i * Math.PI / 6, S = STARS[i]; add('t' + i, +(3.05 * Math.sin(a)).toFixed(2), +(-32.9 + 3.7 * Math.cos(a)).toFixed(2), ['w11'], { kind: 'star', w: i, name: S.name, note: S.note, max: 5, cost: l => STAR_COST[l], show: l => '피해 ' + x1(starMul(l)), heat: 1 }); });
+  add('core', 0, -32.9, WEAPONS.map((_, i) => 't' + i), { kind: 'core', icon: 'i_core', name: '왁뿌볼 자리', note: '모든 피해가 끝없이 세져요.', max: 1e6, cost: l => Math.round(200 * Math.pow(1.35, l)), show: l => '피해 ' + x1(Math.pow(CORE, l)), heat: 1, inf: 1 });
 }
 for (const n of NODES) if (n.k) n.base = n.k * (n.era ? WEAPONS[n.era].cost : WEAPONS[1].cost / 10);
 const WARM = ['hot', 'rich', 'gold', 'long', 'head', 'seed'];
@@ -138,10 +163,11 @@ const Eco = {
 
 // 찍은 특성(L: id → 레벨)을 게임에서 쓰는 수치로 모은다
 function statsOf(L) {
-  const A = (id, k) => 1 + k * L(id), all = WEAPONS.map((_, i) => L('d' + i)), forged = all.reduce((a, b) => a + b, 0);
+  const A = (id, k) => 1 + k * L(id), all = WEAPONS.map((_, i) => L('d' + i)), forged = all.reduce((a, b) => a + b, 0), star = WEAPONS.map((_, i) => L('t' + i)), stars = star.reduce((a, b) => a + b, 0);
   return {
-    dmg: A('pow1', .5) * A('pow2', .5) * A('pow3', .5) * A('pow4', .5) * Math.pow(1.3, L('powE')) * A('hot', HOT),
-    w: WEAPONS.map((_, i) => forge(all[i]) * (1 + .03 * (forged - all[i])) * (i === 1 && L('a1') ? 1.6 : 1)),
+    dmg: A('pow1', .5) * A('pow2', .5) * A('pow3', .5) * A('pow4', .5) * Math.pow(1.3, L('powE')) * A('hot', HOT) * Math.pow(STAR_ALL, stars) * Math.pow(CORE, L('core')),
+    w: WEAPONS.map((_, i) => forge(all[i]) * (1 + .03 * (forged - all[i])) * (i === 1 && L('a1') ? 1.6 : 1) * (star[i] ? STARS[i].even * starMul(star[i]) : 1)),
+    star, stars, warm: 1 + STAR_HEAT * stars,
     wcrit: WEAPONS.map((_, i) => i === 0 ? .1 * L('b0') : i === 9 ? .08 * L('b9') : 0), wcx: WEAPONS.map((_, i) => i === 2 ? L('b2') : i === 4 ? 2 * L('b4') : 0),
     crit: .05 + .015 * L('crit1') + .02 * L('crit2'), cx: 3 + .4 * L('critd1') + .6 * L('critd2') + .8 * L('critE'), spot: A('spot', .4), spotR: L('spot') * 1.2, first: 1 + L('first'),
     speed: Math.pow(.96, L('speed1') + L('speed2')), cd: WEAPONS.map((_, i) => i === 6 ? 1 - .14 * L('b6') : 1),
@@ -154,11 +180,11 @@ function statsOf(L) {
 // 무기의 초당 피해. raw는 조수가 빌려 가는 기본 힘, 아니면 특성과 급소의 기대값까지
 function dpsOf(i, X, L, raw) {
   const w = WEAPONS[i], a = L('a' + i), b = L('b' + i), one = X.dmg * X.w[i] * w.mul * (w.hits || 1) / ((w.hold || w.cd) * X.speed * X.cd[i]); if (raw) return one;
-  return one * [1 + a, 1 + [0, .3, .45, .6][b], 1 + a, (1 + .5 * a) * (1 + .18 * b), 1 + .6 * a, (1 + .2 * a) * (1 + .15 * b), 1 + .9 * a, 1 + a, 1 + .6 * a, 1 + a, 1 + .75 * a, 1 + .9 * a][i] * (1 + Math.min(1, X.crit + X.wcrit[i]) * (X.cx + X.wcx[i] - 1));
+  return one * [1 + a, 1 + [0, .3, .45, .6][b], 1 + a, (1 + .5 * a) * (1 + .18 * b), 1 + .6 * a, (1 + .2 * a) * (1 + .15 * b), 1 + .9 * a, 1 + a, 1 + .6 * a, 1 + a, 1 + .75 * a, 1 + .9 * a][i] * (1 + Math.min(1, X.crit + X.wcrit[i]) * (X.cx + X.wcx[i] - 1)) * (1 + SKILL[X.star[i]]);
 }
 // 나무로 바뀌기 전 저장(v1)에서 강화에 쓴 조각을 모두 돌려준다
 function refundV1(o) {
   const sum = (b, g, n) => { let t = 0; for (let i = 0; i < Math.min(n || 0, 2000); i++) t += b * Math.pow(g, i); return t; }, U = { power: [10, 1.16], crit: [120, 1.42], critd: [260, 1.38], bag: [90, 1.5], speed: [400, 1.9], combo: [700, 1.75], friend: [900, 1.6] }; let t = 0;
   for (const k in U) t += sum(...U[k], o.u && o.u[k]); [30, 45, 420, 3.6e3, 3e4, 2.4e5, 1.9e6, 1.5e7, 1.25e8, 1e9, 8e9, 7e10].forEach((up, i) => { t += sum(up, 1.55, (o.w && o.w[i] || 0) - 1); }); [30, 160, 1.3e3, 1.1e4, 9e4, 7e5, 5.5e6, 4.5e7, 3.6e8, 3e9, 2.4e10, 2e11].forEach((c, i) => { t += sum(c, 1.5, o.s && o.s[i]); }); return Number.isFinite(t) ? t : 0;
 }
-if (typeof module !== 'undefined') module.exports = { WEAPONS, MATERIALS, SQUISH, NODES, NODE, WARM, Eco, PER_STAGE, PER_MAT, MELT_AT, TAGS, FORGE_AT, statsOf, dpsOf, refundV1 };
+if (typeof module !== 'undefined') module.exports = { WEAPONS, MATERIALS, SQUISH, NODES, NODE, WARM, Eco, PER_STAGE, PER_MAT, MELT_AT, TAGS, FORGE_AT, STARS, STAR_COST, SKILL, starMul, statsOf, dpsOf, refundV1 };

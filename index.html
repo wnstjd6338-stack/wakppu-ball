@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>왁뿌볼 부수기</title>
-<meta name="claude:search" content="왁스 코팅을 깨는 촉감 장난감 왁뿌볼을 여러 무기로 때려 부수는 도트 인크리멘탈(클리커) 게임. 손가락, 뿅망치, 카타나, 프라이팬, 운석 같은 무기 열두 가지와 강화, 조수를 커다란 특성나무(스킬트리)에서 왁스 열매를 깨며 찍어 키운다. 청록색 벽의 장난감 가게 화면 옆에 노을 진 하늘로 자라는 도트 나무가 있고, 타격음은 모두 합성음이다.">
+<meta name="claude:search" content="왁스 코팅을 깨는 촉감 장난감 왁뿌볼을 여러 무기로 때려 부수는 도트 인크리멘탈(클리커) 게임. 손가락, 뿅망치, 카타나, 프라이팬, 운석 같은 무기 열두 가지와 강화, 조수를 커다란 특성나무(스킬트리)에서 왁스 열매를 깨며 찍어 키우고, 끝까지 모으면 밤하늘 별자리에서 무기를 초월한다. 청록색 벽의 장난감 가게 화면 옆에 노을 진 하늘로 자라는 도트 나무가 있고, 타격음은 모두 합성음이다.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -15,8 +15,7 @@
     <div class="top">
       <div class="purse">
         <div><span id="gicon"></span><span id="gold">0</span></div>
-        <div id="heat" hidden><span id="hicon"></span><span id="heatn">0</span></div>
-        <span id="dps"></span>
+        <div class="sub"><div id="heat" hidden><span id="hicon"></span><span id="heatn">0</span></div><span id="dps"></span></div>
       </div>
       <button type="button" id="gear" aria-label="설정"><span id="gearic"></span></button>
     </div>
@@ -39,6 +38,8 @@
       <button type="button" id="fit"></button>
       <button type="button" id="tall" aria-label="나무 크게 보기" aria-pressed="false"><span id="tallic"></span></button>
     </div>
+    <button type="button" id="grow" aria-label="특성 저절로 찍기" aria-pressed="false" hidden><span id="growic"></span></button>
+    <div id="snd" role="group" aria-label="이 무기의 소리" hidden><span>소리</span><button type="button" id="snd0" aria-pressed="false">기본판</button><button type="button" id="snd1" aria-pressed="true">초월판</button></div>
     <div id="card">
       <div class="ic" id="cic"></div>
       <div class="tx" aria-live="polite"><b id="cname"></b><em id="clv"></em><small id="cstat"></small><p id="cnote"></p></div>
@@ -53,6 +54,7 @@
   <label>배경음<input type="range" id="vbgm" min="0" max="100"></label>
   <label>화면 흔들림<input type="range" id="vshake" min="0" max="150"></label>
   <label>진동<input type="checkbox" id="vvib"></label>
+  <div class="pick" id="allsnd" role="group" aria-label="초월한 무기 소리" hidden><span>무기 소리</span><button type="button" id="all0" aria-pressed="false">모두 기본판</button><button type="button" id="all1" aria-pressed="false">모두 초월판</button></div>
   <p id="stats"></p>
   <textarea id="code" aria-label="세이브 코드" placeholder="세이브 코드" spellcheck="false"></textarea>
   <div class="btns"><button type="button" id="copy">코드 복사</button><button type="button" id="paste">코드 불러오기</button></div>
