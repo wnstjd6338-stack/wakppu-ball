@@ -7,9 +7,9 @@ const GOLD = ['#a85f12', '#dc9320', '#f9c83a', '#ffe87a', '#fffbd8'];
 const INK = rgb(PAL.k), WHITE = 0xffffffff;
 
 class Ball {
-  constructor({ mat, sq, boss, gold, hp }) {
+  constructor({ mat, sq, boss, gold, hp, size = 47 }) {
     Object.assign(this, { mat, sq, boss, gold, hp, max: hp });
-    const M = MATERIALS[mat], R = this.R = boss ? 47 : 39, Rc = this.Rc = R - 4, N = this.N = R * 2 + 3, c = this.c = R + 1;
+    const M = MATERIALS[mat], R = this.R = boss ? size : 39, Rc = this.Rc = R - 4, N = this.N = R * 2 + 3, c = this.c = R + 1;
     this.ramp = gold ? GOLD : M.ramps[Math.random() * M.ramps.length | 0];
     const other = M.ramps[(M.ramps.indexOf(this.ramp) + 1) % M.ramps.length];
     this.pal = this.ramp.map(rgb); this.glass = gold ? 0 : M.glass || 0;
@@ -22,6 +22,7 @@ class Ball {
     this.vis = new Float32Array(this.n); this.tgt = new Float32Array(this.n); this.wait = new Float32Array(this.n); this.glow = new Float32Array(this.n); this.left = this.n;
     // 움직임
     this.sq0 = 0; this.sqv = 0; this.ox = 0; this.vx = 0; this.oy = -170; this.vy = 120; this.ang = 0; this.av = 0; this.jel = 0; this.ph = 0; this.dents = []; this.cut = null; this.flash = 0; this.mood = 'eye'; this.moodT = 0; this.free = 0; this.flat = 0; this.pin = null; this.ear = 0; this.earV = 0; this.landed = false;
+    this.hat = boss ? { y: this.crest - 110, p: this.crest, v: 0, r: 0, w: 0, spin: 0, s: 0 } : null;
     const D = this.D = N + 44; this.img = new ImageData(D, D); this.px = new Uint32Array(this.img.data.buffer); this.cv = Art.cv(D, D); this.g = this.cv.getContext('2d');
   }
   voronoi(sd) {
@@ -76,7 +77,6 @@ class Ball {
     if (id === 'choco') for (let k = 0; k < 22; k++) { const a = k * 2.399 + sd, d = R * Math.sqrt((k + .5) / 22) * .9, x = c + Math.cos(a) * d | 0, y = c + sin(a) * d | 0, cl = rgb([PAL.P, PAL.y, PAL.a, PAL.w][k % 4]), v = k & 1; for (let j = 0; j < 3; j++) { const i = (y + (v ? j : 0)) * N + x + (v ? 0 : j); if (on[i]) shell[i] = cl; } }
     if (id === 'ceramic') { const sw = this.ramp[0][1] === '4' ? ch => ({ u: '#ffffff', A: '#6fae98', U: '#3f7a68', y: '#ffe05c' })[ch] : null;[['blueflower', -15, -3], ['blueleaf', -2, 13], ['blueflower', 15, 6], ['blueleaf', 6, -13], ['blueleaf', -24, 14], ['blueleaf', 26, -9]].forEach(([n, x, y], k) => this.stamp(shell, n, x * R / 39, y * R / 39, sw, k & 1, on)); }
     if (id === 'gold') [[-16, 8], [14, -14], [18, 12], [-4, -24], [0, 22]].forEach(([x, y]) => this.stamp(shell, 'starry', x, y, () => '#ffffff', 0, on));
-    if (this.boss) { const g = GLYPH.왕.replace(/^\n/, '').split('\n'), x0 = c - 7, y0 = c - R * .62 | 0; for (let y = -4; y < 18; y++) for (let x = -5; x < 19; x++) { const d = Math.max(Math.abs(x - 6.5) - 7, Math.abs(y - 6.5) - 6.5); if (d < 4) { const i = (y0 + y) * N + x0 + x; if (on[i]) shell[i] = d > 2.4 ? INK : rgb(y > 13 ? PAL.R : PAL.r); } } g.forEach((l, y) => { for (let x = 0; x < l.length; x++) if (l[x] === '#') shell[(y0 + y) * N + x0 + x] = WHITE; }); }
     const dark = mixc(INK, pal[0], .25);
     for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; if (this.cell[i] >= 0 && Math.hypot(x - c, y - c) > R - 1.05) shell[i] = dark; }
   }
@@ -131,7 +131,20 @@ class Ball {
   }
   dent(x, y, depth, rad) { const r = Math.hypot(x, y) || 1; if (this.dents.length > 3) this.dents.shift(); this.dents.push({ x, y, nx: x / r, ny: y / r, d: depth * .7, v: depth * 16, r: rad }); }
 
-  step(dt, land) {
+  // 머리 꼭대기 높이. 바닥이 0, 위쪽이 음수
+  get crest() { return this.oy - 2 * (this.free ? this.Rc : this.R) * (1 - this.sq0); }
+  // 왕관은 머리에 얹혀만 있다. 머리가 푹 눌리면 잠깐 허공에 뜨고, 튀어 오르면 들썩이고, 옆으로 밀리면 늦게 따라 기운다
+  wear(dt, ting) {
+    const h = this.hat, top = this.crest, up = (top - h.p) / dt; h.p = top; h.v += 1900 * dt; h.y += h.v * dt;
+    if (h.y >= top) { const hit = h.v - up; h.y = top; h.v = Math.max(up * .5, -190); if (hit > 150) { h.v -= Math.min(90, hit * .2); h.w += (Math.random() - .5) * Math.min(7, hit * .012); ting(hit); } }
+    if (h.spin > 0) { h.spin = Math.max(0, h.spin - dt * 11.5); h.s = -h.spin; }
+    h.w += ((this.lean - h.r - Math.max(-.3, Math.min(.3, this.vx * .0016))) * 420 - 15 * h.w) * dt; h.r += h.w * dt;
+  }
+  // 맞을 때마다 달그락. 이미 떠 있으면 더 띄우지 않아서, 연타에도 날아가지 않는다
+  knock(pow, side) { const h = this.hat; if (this.crest - h.y > 3) return; h.v = Math.min(h.v, -80 - 40 * pow); h.w += side * (.6 + pow); }
+  get lean() { return this.pin ? 0 : Math.max(-.5, Math.min(.5, this.ang)); }
+
+  step(dt, land, ting) {
     const soft = this.exposed, k = 1050 - 560 * soft, cc = 15 - 6 * soft;
     this.sqv += (-k * this.sq0 - cc * this.sqv) * dt; this.sq0 += this.sqv * dt; this.sq0 = Math.max(-.42, Math.min(.5, this.sq0));
     // 100톤 뿅망치에 눌린 동안은 납작하게 붙들려 있다가 튕겨 오른다
@@ -140,7 +153,7 @@ class Ball {
     if (p) { this.vx = 0; this.ox += p.v * dt; this.ang += p.v * dt / this.R; if (this.ox * p.v > 0 && Math.abs(this.ox) >= p.w) { const sd = Math.sign(p.v); this.ox = sd * p.w; p.v = -sd * Math.min(p.w * 30, Math.abs(p.v) * 1.15); p.n--; p.hit(sd); if (p.n <= 0 || this.free) { this.pin = null; this.vx = p.v * .6; this.ang = Math.atan2(Math.sin(this.ang), Math.cos(this.ang)); this.av = 0; } } }
     else { this.vx += (-300 * this.ox - 15 * this.vx) * dt; this.ox += this.vx * dt; this.av += (-340 * this.ang - 13 * this.av) * dt; this.ang += this.av * dt; }
     if (this.oy < 0 || this.vy < 0) { this.vy += 1150 * dt; this.oy += this.vy * dt; if (this.oy >= 0) { const v = this.vy; this.oy = 0; this.vy = v > 190 ? -v * .24 : 0; this.sqv += Math.min(9, v * .022); this.jel += soft * 2; land(v, !this.landed); this.landed = true; } }
-    this.jel *= Math.exp(-4.2 * dt); this.ph += 27 * dt;
+    this.jel *= Math.exp(-4.2 * dt); this.ph += 27 * dt; if (this.hat) this.wear(dt, ting);
     for (const d of this.dents) { d.v += (-1500 * d.d - 24 * d.v) * dt; d.d += d.v * dt; d.t = (d.t || 0) + dt; } this.dents = this.dents.filter(d => d.t < .45);
     for (let i = 0; i < this.n; i++) { if (this.wait[i] > 0) this.wait[i] -= dt; else if (this.vis[i] < this.tgt[i]) this.vis[i] = Math.min(this.tgt[i], this.vis[i] + dt * 9); }
     if (this.cut) { this.cut.t += dt; this.cut.o = 4 * Math.exp(-this.cut.t * 11); if (this.cut.t > .4) this.cut = null; }

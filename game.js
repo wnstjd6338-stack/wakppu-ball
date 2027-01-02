@@ -1,5 +1,5 @@
 // 왁뿌상회 본체
-const VER = '1.5';
+const VER = '1.5.1';
 game: {
   // 업데이트 직후 브라우저가 보관해 둔 옛 index.html에 새 파일이 섞이면 단추가 없어 멈춘다. 그때는 한 번만 새로 받는다
   if (document.documentElement.dataset.v !== VER) { let again = false; try { again = sessionStorage.getItem('wakppu.ver') !== VER; sessionStorage.setItem('wakppu.ver', VER); } catch (e) { } if (again) { location.reload(); break game; } }
@@ -66,7 +66,10 @@ game: {
     b.globalAlpha = .1; for (const [rx, ry] of [[82, 76], [62, 58], [44, 42]]) disc2(b, cx, base - 42, rx, ry, '#fff5c4'); b.globalAlpha = 1;
     // 진열장
     const plank = (x, y, sw) => { R(x - 1, y, sw + 2, 5, PAL.k); R(x, y, sw, 2, PAL.t); R(x, y + 2, sw, 2, PAL.b); R(x + 4, y + 5, 3, 4, PAL.n); R(x + sw - 7, y + 5, 3, 4, PAL.n); }, over = base - 78 - lid; slots = [];
-    if (H > W * 1.2 && over > 54) { const gap = clamp((over - 4) / 2 | 0, 27, 36), x = cx - 68 | 0; for (const r of [0, 1]) { const y = lid + gap * (r + 1) | 0; plank(x, y, 136); for (let k = 0; k < 6; k++) slots[r * 6 + k] = { x: x + 2 + k * 22 + 11, y }; } } // 세로로 길면 공 위에 길게 두 줄
+    if (H > W * 1.2 && over > 54) { // 세로로 길면 공 위에 길게 두 줄. 둘째 줄이 왕관에 가릴 높이면 공과 왕관을 비켜서, 양옆에 두 마리씩 그리고 한 마리씩 앉힌다
+      const gap = clamp((over - 31) / 2 | 0, 27, 36), y = lid + gap | 0, e = Math.min(cx - 1, 72), row = (x, y, n) => { plank(x, y, n * 22 + 4); for (let k = 0; k < n; k++) slots.push({ x: x + 13 + k * 22, y }); };
+      row(cx - 68, y, 6); if (over >= 85) row(cx - 68, y + gap, 6); else for (const n of [2, 1]) { row(cx - e, y + gap * (3 - n), n); row(cx + e - n * 22 - 4, y + gap * (3 - n), n); }
+    }
     else {
     const wide = W > 250, per = wide ? 3 : 2, rowsN = wide ? 2 : 3, sw = per * 22 + 4, gap = clamp((tableY - 34) / rowsN | 0, 23, 34), top = clamp(tableY - 12 - gap * rowsN, 20, 60), side = wide ? clamp((cx - 62 - sw) / 2 | 0, 2, 60) : 1;
     for (const s of [0, 1]) for (let r = 0; r < rowsN; r++) {
@@ -95,11 +98,12 @@ game: {
   let tree = false, cov = false; // 특성 창이 열렸는지, 그 창이 무대를 덮었는지
   const bx = () => cx + ball.ox, by = () => base - ball.R + ball.oy;
 
+  // 왕왁뿌볼은 더 크지만, 낮은 화면에서는 왕관이 체력 바 밑에 들어갈 만큼만 키운다
   function spawn() {
     const mat = Eco.matOf(S.stage), boss = S.ball === PER_STAGE - 1, a = mat * 2, b = a + 1;
     let sq = boss ? (S.n[b] ? pick([a, b]) : b) : !S.n[a] ? a : !S.n[b] && Math.random() < .35 ? b : Math.random() < .62 ? a : b;
     const gold = S.broke > 8 && Math.random() < X.goldP, old = ball && ball.mat; Sfx.need(MATERIALS[mat].id);
-    ball = new Ball({ mat, sq, boss, gold, hp: Eco.hp(S.stage, boss) }); ball.cells.forEach((q, i) => q.i = i); next = 0; spot = null; spotT = .5; if (old !== mat || !bg) paintBg(); if (boss) { Sfx.play('boss', { g: .7, jit: 0 }); } hudStage(); hpLag = 1;
+    ball = new Ball({ mat, sq, boss, gold, hp: Eco.hp(S.stage, boss), size: clamp((base - lid - 13) / 2 | 0, 40, 47) }); ball.cells.forEach((q, i) => q.i = i); next = 0; spot = null; spotT = .5; if (old !== mat || !bg) paintBg(); if (boss) { Sfx.play('boss', { g: .7, jit: 0 }); } hudStage(); hpLag = 1;
   }
 
   // ───────── 타격 ─────────
@@ -143,7 +147,7 @@ game: {
     if (crit) Sfx.play('crit', { g: fast ? .45 : .85, pan }); if (heavy) { Sfx.duck(.55, .22); }
     // 몸짓
     const n = Math.hypot(x, y) || 1, nx = x / n, ny = y / n, pw = o.pw || 1, pow = clamp(w.shake / 4, .35, 3.2) * (crit ? 1.35 : 1) * pw * (fast ? .6 : 1);
-    b.dent(x, y, clamp(3.5 + w.shake * .9, 3, 15) * (1 + ex * .5) * pw, 20 + w.rad * .55); b.sqv += (o.sq === undefined ? 3.1 * pow * Math.max(.25, Math.abs(ny)) : o.sq); b.vx += (o.kx === undefined ? -nx * 62 * pow : o.kx); b.av += -nx * (ny < 0 ? 1 : -1) * 1.5 * pow; if (o.hop) b.vy = Math.min(b.vy, Math.max(b.vy - o.hop, -o.hop * 1.6 * clamp(1 + b.oy / 50, 0, 1))); b.jel = Math.min(5, b.jel + pow * (.6 + ex * 1.7)); if ((heavy || crit && !fast) && mayFlash()) b.flash = .03; b.mood = b.mood === 'eye_wow' && b.moodT > .1 ? 'eye_wow' : 'eye_hurt'; b.moodT = .32;
+    b.dent(x, y, clamp(3.5 + w.shake * .9, 3, 15) * (1 + ex * .5) * pw, 20 + w.rad * .55); b.sqv += (o.sq === undefined ? 3.1 * pow * Math.max(.25, Math.abs(ny)) : o.sq); b.vx += (o.kx === undefined ? -nx * 62 * pow : o.kx); b.av += -nx * (ny < 0 ? 1 : -1) * 1.5 * pow; if (o.hop) b.vy = Math.min(b.vy, Math.max(b.vy - o.hop, -o.hop * 1.6 * clamp(1 + b.oy / 50, 0, 1))); b.jel = Math.min(5, b.jel + pow * (.6 + ex * 1.7)); if (b.hat) b.knock(pow, nx); if ((heavy || crit && !fast) && mayFlash()) b.flash = .03; b.mood = b.mood === 'eye_wow' && b.moodT > .1 ? 'eye_wow' : 'eye_hurt'; b.moodT = .32;
     if (o.cast || !b.pin) stop(w.stop * (crit ? 1.6 : 1) * (b.hp <= 0 ? 1.5 : 1), o.cast && !o.mute); // 튕기는 동안의 평타는 박자를 끊지 않는다
     jolt(w.shake * (crit ? 1.35 : 1), -nx * w.shake * .6, -ny * w.shake * .6); if (!fast || tickCount++ % 4 === 0) buzz(heavy ? 28 : 9);
     // 이펙트
@@ -165,10 +169,10 @@ game: {
 
   function finish(x, y) {
     const b = ball, reward = worth(b), id = MATERIALS[b.mat].id, left = b.shatter(), fastGame = b.R < 40 && (b.over || palDps() > b.max * 2), first = !S.n[b.sq]; earn(reward * .5);
-    next = fastGame && !first ? .34 : first || b.boss ? .95 : .62; b.exit = next - .2; // 다음 공 예약이 먼저, 연출은 그다음
+    next = fastGame && !first ? .34 : b.boss ? 1.05 : first ? .95 : .62; b.exit = next - .2; // 다음 공 예약이 먼저, 연출은 그다음
     Sfx.play(id + 2, { g: 1, at: .03 }); Sfx.play(id + 1, { g: .8, rate: .8, at: .07 }); Sfx.play('sub', { g: b.boss ? 1 : .62, at: .03 }); Sfx.play('pop', { g: .95, at: .1 }); Sfx.duck(.75, .35);
     breakOff(left, x * .3, y * .3 + 8, b.boss ? 250 : 190); burst(bx(), by(), 40, [...b.ramp.slice(1), '#fff'], 260, 60, .8); rings.push({ x: bx(), y: by(), t: 0, k: 2, s: 1 }); stop(b.boss ? .24 : .11, 1); jolt(b.boss ? 15 : 8); buzz(b.boss ? [40, 30, 70] : 35); flashUp('#fff', b.boss ? .6 : .3); zoom = b.boss ? .16 : .1;
-    word(b.boss || b.gold ? '콰광!' : '파삭!', bx(), by() - b.R - 20, PAL.p, 2); b.hp = 0; b.mood = 'eye_wow'; b.moodT = .22; b.vy = b.boss ? -330 : -270; b.oy = -1; b.sqv = -7; b.jel = 4; b.dents = []; b.pin = null; b.flat = 0; if (b.by !== undefined && X.star[b.by]) bloom(bx(), by(), STARS[b.by].col, 300, 30);
+    word(b.boss || b.gold ? '콰광!' : '파삭!', bx(), by() - b.R - 20, PAL.p, 2); b.hp = 0; b.mood = 'eye_wow'; b.moodT = .22; b.vy = b.boss ? -330 : -270; b.oy = -1; b.sqv = -7; b.jel = 4; b.dents = []; b.pin = null; b.flat = 0; if (b.hat) { b.hat.v = -560; b.hat.spin = calm ? 0 : Math.PI * 2; } if (b.by !== undefined && X.star[b.by]) bloom(bx(), by(), STARS[b.by].col, 300, 30);
     number(reward * .5, bx(), by() + 22, false, true);
     S.broke++; S.n[b.sq]++; if (b.gold) S.ng[b.sq]++;
     swings.filter(s => s.w === 6).forEach(s => s.dud = 1);
@@ -353,9 +357,12 @@ game: {
     g.fillStyle = 'rgba(42,24,48,.28)'; g.fillRect(Math.round(x - 7), base + p.hy, 14, 2); spr(im, x, y + 1, r, 10, im.height, p.sd > 0 ? -1 : 1, sy);
   }
 
+  // 왕관이 머리에 내려앉는 소리. 연타에 시끄럽지 않게 세게 떨어졌을 때만, 드문드문
+  let tinkT = 0; const tinkle = v => { if (v < 220 || T - tinkT < .22) return; tinkT = T; Sfx.play('crown', { g: clamp(v / 1100, .2, .75), pan: ball.ox / W, jit: .06 }); };
+
   // ───────── 한 프레임 ─────────
   function step(dt, rt) {
-    const b = ball; if (b) { b.step(dt, (v, first) => { Sfx.play(first ? 'land' : 'boing', { g: first ? .9 : .4, rate: b.boss ? .75 : 1 }); if (first) { Sfx.play(MATERIALS[b.mat].id + '0', { g: .5 }); dust(4); jolt(b.boss ? 7 : 1.6); if (carry > 0) { const c = Math.min(carry, b.max * .8), out = b.damage(0, b.R * .6, c, 40); carry = 0; earn(worth(b) * .5 * c / b.max); breakOff(out, 0, b.R * .6, 120); number(c, bx(), by(), true, true); Sfx.play(MATERIALS[b.mat].id + '2', { g: .9 }); jolt(8); if (b.hp <= 0) finish(0, b.R * .5); } } }); if (b.exit !== undefined && (b.exit -= dt) <= 0) { b.gone = true; flyers.push({ i: b.sq, gold: b.gold, x: bx(), y: by(), x0: bx(), y0: by(), t: 0 }); for (let i = 0; i < 6; i++) puffs.push({ x: bx() + rand(-22, 22), y: by() + rand(-20, 20), vx: rand(-40, 40), vy: -rand(10, 50), r: rand(4, 8), t: 0, l: .28, c: ['#fff', '#ffe9f0', '#ffd3de'] }); Sfx.play('boing', { g: .8 }); b.exit = undefined; } }
+    const b = ball; if (b) { b.step(dt, (v, first) => { Sfx.play(first ? 'land' : 'boing', { g: first ? .9 : .4, rate: b.boss ? .75 : 1 }); if (first) { Sfx.play(MATERIALS[b.mat].id + '0', { g: .5 }); dust(4); jolt(b.boss ? 7 : 1.6); if (carry > 0) { const c = Math.min(carry, b.max * .8), out = b.damage(0, b.R * .6, c, 40); carry = 0; earn(worth(b) * .5 * c / b.max); breakOff(out, 0, b.R * .6, 120); number(c, bx(), by(), true, true); Sfx.play(MATERIALS[b.mat].id + '2', { g: .9 }); jolt(8); if (b.hp <= 0) finish(0, b.R * .5); } } }, tinkle); if (b.exit !== undefined && (b.exit -= dt) <= 0) { b.gone = true; flyers.push({ i: b.sq, gold: b.gold, x: bx(), y: by(), x0: bx(), y0: by(), t: 0 }); if (b.hat) shards.push({ im: Art.sprite('crown'), t: 0, away: 1, k: 0, sx: bx(), sy: base + b.hat.y, x: bx(), y: base + b.hat.y, r: b.hat.r, f: 0, bow: rand(-26, 26), z: .7 }); for (let i = 0; i < 6; i++) puffs.push({ x: bx() + rand(-22, 22), y: by() + rand(-20, 20), vx: rand(-40, 40), vy: -rand(10, 50), r: rand(4, 8), t: 0, l: .28, c: ['#fff', '#ffe9f0', '#ffd3de'] }); Sfx.play('boing', { g: .8 }); b.exit = undefined; } }
     if (next > 0 && (next -= dt) <= 0) spawn();
     for (const s of swings) { s.t += dt; if (!s.hit && s.t >= s.T) strike(s); if (s.second && s.hit && s.t >= s.T + s.second) { s.second = 0; s.done2 = 1; impact(s.w, s.x + 5 * s.side, s.y + 3, { rate: s.echo ? 1.24 : 1.14, mute: 1 }); } if (s.cutAt && s.t >= s.cutAt) { s.cutAt = 0; if (b && !b.free && b.hp > 0) { const dx = Math.cos(s.a), dy = Math.sin(s.a); b.cut = { x: s.x, y: s.y, dx, dy, t: 0, o: 0 }; impact(s.w, s.x, s.y, { snd: nm(4, 'cut'), line: { x: dx, y: dy }, sq: 2, kx: 0, m: s.m || 1, rate: s.echo ? 1.15 : 1, mute: s.echo }); if (!s.echo) charge(4); } } }
     rm(swings, s => s.t > s.L && !s.cutAt); for (const q of todo) if ((q.t -= dt) <= 0) { q.done = 1; if (ball === q.b && ball && !ball.free && ball.hp > 0) q.f(); } rm(todo, q => q.done);
@@ -391,10 +398,11 @@ game: {
       const topY = Y + lift + (b.free ? b.Rc : b.R) - (b.free ? b.Rc : b.R) * 2 * (1 - b.sq0), sw = b.gold ? 'gold' : undefined;
       if (b.free && q.top) { const t = Art.sprite(q.top, sw), e = Math.max(0, b.ear), h = t.height * e, off = q.pair ? q.pair * b.Rc / 35 : 0, dy = q.pair ? (q.id === 'bear' ? 11 : q.id === 'bunny' ? 7 : q.id === 'frog' ? 7 : 11) : 4; for (const s of off ? [-1, 1] : [1]) spr(t, X + s * off, topY + dy, s * (off ? .12 : 0) + b.ang, t.width / 2, t.height, off ? s * (q.id === 'cat' ? 1 : -1) : 1, clamp(h / t.height, .05, 1.35)); }
       g.drawImage(im, X - (b.D >> 1), Y + lift - (b.D >> 1)); if (b.free && q.legs) { const t = Art.sprite(q.legs, sw); spr(t, X, Y + lift + b.Rc + 2, 0, t.width / 2, t.height, 1.25, clamp(b.ear, .1, 1.3)); }
+      if (b.hat) { const h = b.hat, r = (b.free ? b.Rc : b.R) - 11, air = clamp(1 - (b.crest - h.y) / 12, 0, 1); spr(Art.sprite('crown'), X + Math.sin(b.lean) * r + Math.sin(h.r) * 12 - Math.sin(b.ph - r * .15) * b.jel * (.25 + b.exposed) * air, base + h.y + 11 + r * (1 - Math.cos(b.lean)) - Math.cos(h.r) * 12, Math.abs(h.r + h.s) < .03 ? 0 : h.r + h.s, 22, 13); }
       if (spot && !b.free) { const s = spot; const z = L('spot') ? 1 + (L('spot') > 2) : 1; spr(z > 1 ? Art.big((T * 6 | 0) & 1 ? 'spot0' : 'spot1', 'white') : Art.sprite((T * 6 | 0) & 1 ? 'spot0' : 'spot1', 'white'), X + s.x, Y + s.y, 0, 4 * z, 4 * z); }
     }
     for (const p of pals) if (p.a || p.hy >= 12) drawPal(p);
-    for (const q of shards) { const c = Math.cos(q.f); spr(q.im, q.x, q.y, q.r, q.im.width / 2, q.im.height / 2, Math.abs(c) < .25 ? .25 : c, 1); }
+    for (const q of shards) { const c = Math.cos(q.f), z = q.z ? 1 - q.z * q.k : 1; spr(q.im, q.x, q.y, q.r, q.im.width / 2, q.im.height / 2, (Math.abs(c) < .25 ? .25 : c) * z, z); }
     smoke(false);
     for (const s of swings) drawSwing(s); for (const a of acts) if (a.draw && a.t >= 0) a.draw(a);
     if (b && !b.free) { const id = WEAPONS[S.cur].id, p = target(), tx = bx() + p.x, ty = by() + p.y, sd = p.x < -8 ? -1 : 1; if (id === 'saw' && T - sawT < .14) spr(armed(7), tx - sd * 6 + rand(-1, 1), ty + rand(-1, 1), sd * .22, ...grip(7), sd, 1); if (id === 'bbgun' && T - gunT < .14) { const m = muzzle(p), a = Math.atan2(ty - m.y, (tx - m.x) * -sd); spr(armed(9), m.x + sd * rand(0, 3), m.y, -a * sd, ...grip(9), sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? 'white' : undefined), m.x, m.y, rand(0, 3)); if (L('a9')) { const q = muzzle(p, -1), c = Math.atan2(ty - q.y, (tx - q.x) * sd); spr(armed(9), q.x - sd * rand(0, 3), q.y, c * sd, ...grip(9), -sd, 1); spr(Art.sprite('hit0', (T * 30 | 0) & 1 ? undefined : 'white'), q.x, q.y, rand(0, 3)); } } }

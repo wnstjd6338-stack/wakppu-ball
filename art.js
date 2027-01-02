@@ -1342,6 +1342,34 @@ keqqeeEEkkeqqeeEEkkeeqqeeEEkkeeqqeEEkkeeqqeEEk
 .keeeEEkkkkeeeEEkkkkeeeeEEkkkkeeeEEkkkkeeeEEk.
 ..kkkkk....kkkkk....kkkkkk....kkkkk....kkkkk..`,
 
+  // ───────── 왕왁뿌볼의 왕관 ─────────
+  crown: `
+.....................kkk.....................
+....................kccyk....................
+...........kk......kcwcyYk......kk...........
+..........kcyk.....kccyyYk.....kcyk..........
+.........kcwyYk....kyyyYOk....kcwyYk.........
+..kk.....kcyyYk.....kYYOk.....kcyyYk.....kk..
+.kcyk.....kyYk......kOOOk......kyYk.....kcyk.
+kcwyYk....kOOkkkkkkkkcyYkkkkkkkkOOk....kcwyYk
+kcyyYk....kcykprrrRkcyyyYkrrrRRkyYk....kcyyYk
+.kyYk....kcyyYkrrRRkcyyyYkrrRvkyyYOk....kyYk.
+.kOOkkkkkkcyyYkrRvkcyyyyyYkrRvkyyYOkkkkkkOOk.
+.kcykprRkcyyyyYkRvkcrryrrYkRvkyyyyYOkrRvkYOk.
+.kcyykRvkcyyyyYkvkcrwrrrrRYkvkyyyyYOkRvkyYOk.
+..kcyykkcyyyyyyYkkcrrrrrrRYkkyyyyyyYOkkyYOk..
+..kcyyykcyyyyyyYkcyyrrrrROyYkyyyyyyYOkyyYOk..
+..kcyyyYcyyyyyyyYcyyyrrROyyyYcyyyyyyYYyyYOk..
+..kcyyyyyyyyyyyyyyyyyyROyyyyyyyyyyyyyyyYYOk..
+.kwkkkcyyyyyyyyyyyyyyyyyyyyyyyyyyyyYYYOkkkWk.
+.kwwwwkkkkkkYYYYYYYYYYYYYYYYYYYYYkkkkkkwWWgk.
+.kwwKwwwwwwwkkkkkkkkkkkkkkkkkkkkkwwwwwwWKWgk.
+.kwwKwwwKwwwwwwwwwwwwwwwwwwwwwwwwwwwKwwWKWgk.
+..kWWWwwKwwwwwwKwwwwwwKwwwwwwKwwwwwwKwWWggk..
+...kkkWwwwwwwwwKwwwwwwKwwwwwwKwwwwwwWWgkkk...
+......kkkkkkWwwwwwkWwwwwwwkWwwwWgkkkkkk......
+............kkkkkk.kkkkkkk.kkkkkk............`,
+
   // ───────── 표정 ─────────
   eye: `
 ..kkkk..
@@ -3117,21 +3145,6 @@ const GLYPH = {
 ............##..
 ............##..
 ............##..`,
-  왕: `
-...####....##.
-..######...##.
-.##....##..##.
-.##....##..###
-.##....##..###
-..######...##.
-...####....##.
-....##.....##.
-#########..##.
-...#######....
-..##.....##...
-..##.....##...
-..##.....##...
-...#######....`,
   뿌: `
 ###.###..###.###
 ###.###..###.###
