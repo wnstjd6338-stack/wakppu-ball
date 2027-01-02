@@ -161,7 +161,7 @@ const TreeView = (() => {
   return {
     init(el, a) { cv = el; g = cv.getContext('2d'); api = a; paintStrip(); zi = 9; steps = [2]; zi = 0; size(); cy = -1.1 * U; keep(); bind(); new ResizeObserver(size).observe(cv); },
     ring(id) { const n = NODE[id]; if (!calm) for (let i = 0; i < 3; i++) rings.push({ x: n.x * U, y: n.y * U, r: 10 + i * 7, t: -i * .08 }); wake = true; },
-    draw, bought, select, ready, open, met, near, shown, get sel() { return sel; }, get whole() { return zi === 0 && steps.length > 1; },
+    draw, size, bought, select, ready, open, met, near, shown, get sel() { return sel; }, get whole() { return zi === 0 && steps.length > 1; },
     toggle() { if (zi === steps.length - 1) { const c = [cx, cy]; setZoom(0); [cx, cy] = c; keep(); } else select(sel, 2); }, touch() { wake = true; }, clear() { for (const k in grow) delete grow[k]; wake = true; }
   };
 })();

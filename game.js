@@ -5,7 +5,7 @@
 
   // ───────── 저장 ─────────
   const KEY = 'wakppu.v1';
-  const fresh = () => ({ v: 3, g: 0, tot: 0, heat: 0, heatAll: 0, melts: 0, stage: 1, best: 1, ball: 0, auto: true, cur: 0, t: { w0: 1 }, n: SQUISH.map(() => 0), ng: SQUISH.map(() => 0), snd: WEAPONS.map(() => 1), broke: 0, hits: 0, maxCombo: 0, played: 0, at: Date.now(), opt: { sfx: .9, bgm: .35, shake: calm ? 0 : 1, vib: 1, grow: 0, tip: 0 } }); // snd: 초월 무기마다 0 기본판 소리, 1 초월판 소리
+  const fresh = () => ({ v: 3, g: 0, tot: 0, heat: 0, heatAll: 0, melts: 0, stage: 1, best: 1, ball: 0, auto: true, cur: 0, t: { w0: 1 }, n: SQUISH.map(() => 0), ng: SQUISH.map(() => 0), snd: WEAPONS.map(() => 1), broke: 0, hits: 0, maxCombo: 0, played: 0, at: Date.now(), opt: { sfx: .9, bgm: .35, shake: calm ? 0 : 1, vib: 1, grow: 0, tip: 0, side: 0 } }); // snd: 초월 무기마다 0 기본판 소리, 1 초월판 소리
   let S = fresh(), X = null, moved = 0, shifted = 0; const L = id => S.t[id] || 0, own = i => L('w' + i) > 0, tune = () => { X = statsOf(L); X.raw = WEAPONS.reduce((a, _, i) => own(i) ? Math.max(a, dpsOf(i, X, L, true)) : a, 0); };
   const skin = i => L('d' + i) >= 10 ? 'gold' : undefined, bestW = () => WEAPONS.reduce((a, _, i) => own(i) && dpsOf(i, X, L) > dpsOf(a, X, L) ? i : a, 0); // 다 단련한 무기는 황금빛
   // 초월하면 모습도 소리도 바뀐다. 소리만은 무기마다 기본판으로 되돌려 쓸 수 있다
@@ -29,12 +29,12 @@
   const UNIT = ['', '만', '억', '조', '경', '해', '자', '양', '구', '간', '정', '재', '극'];
   function fmt(n, small) {
     if (!(n > 0)) return '0'; if (n < 1e4) return small && n < 100 && n % 1 ? n.toFixed(1) : String(Math.floor(n)).replace(/\B(?=(\d{3})+$)/g, ','); if (!isFinite(n)) return '끝없음';
-    const u = Math.floor(Math.log10(n) / 4); if (u >= UNIT.length) return n.toExponential(2).replace('+', ''); const v = n / Math.pow(10, u * 4); return (v >= 1000 ? Math.floor(v) : v >= 100 ? v.toFixed(0) : v >= 10 ? v.toFixed(1) : v.toFixed(2)) + UNIT[u];
+    const u = Math.floor(Math.log10(n) / 4); if (u >= UNIT.length) return n.toExponential(2).replace('+', ''); const v = n / Math.pow(10, u * 4); const d = v >= 100 ? 0 : v >= 10 ? 1 : 2, p = Math.pow(10, d); return (Math.floor(v * p + 1e-6) / p).toFixed(d) + UNIT[u];
   }
   const fmtC = n => n < 1e52 ? fmt(n).replace(/,/g, '') : n.toExponential(1).replace('+', '');
 
   // ───────── 능력치 ─────────
-  const fm = () => fever > 0 ? X.feverX : 1, comboMul = () => 1 + Math.min(combo, X.comboCap) * X.combo, hitDmg = i => X.dmg * WEAPONS[i].mul * X.w[i], cdOf = i => WEAPONS[i].cd * X.speed * X.cd[i];
+  const fm = () => fever > 0 && !cov ? X.feverX : 1, comboMul = () => 1 + Math.min(combo, X.comboCap) * X.combo, hitDmg = i => X.dmg * WEAPONS[i].mul * X.w[i], cdOf = i => WEAPONS[i].cd * X.speed * X.cd[i];
   const pal1 = i => Eco.share(L('h' + i), S.n[i]) * X.raw * X.cheer, palDps = () => SQUISH.reduce((a, _, i) => a + pal1(i), 0);
   // 부서진 공 하나의 조각 값
   const worth = b => Eco.reward(S.stage, b.boss) * X.bag * (b.boss ? X.tip : 1) * (b.gold ? 10 : 1) * fm();
@@ -44,14 +44,15 @@
   const view = $('view'), stage = $('stage'), g0 = view.getContext('2d'); let W = 200, H = 200, sc = 2, cx = 100, base = 150, tableY = 140, bg = null, rays = null, g = g0;
   function resize() {
     const r = stage.getBoundingClientRect(), dpr = window.devicePixelRatio || 1, dw = r.width * dpr, dh = r.height * dpr; if (dw < 10 || dh < 10) return;
-    sc = Math.max(1, Math.floor(Math.min(dw / 164, dh / 150))); W = Math.ceil(dw / sc); H = Math.ceil(dh / sc); view.width = W; view.height = H; view.style.width = W * sc / dpr + 'px'; view.style.height = H * sc / dpr + 'px'; g0.imageSmoothingEnabled = false;
-    cx = W >> 1; const th = clamp(H * .27 | 0, 44, 74); tableY = H - th; base = tableY + 17; paintBg();
+    // 세로로 긴 화면에서는 공을 더 크게 그린다
+    sc = Math.max(1, Math.floor(Math.min(dw / (dh > dw * 1.2 ? 145 : 164), dh / 150))); W = Math.ceil(dw / sc); H = Math.ceil(dh / sc); view.width = W; view.height = H; view.style.width = W * sc / dpr + 'px'; view.style.height = H * sc / dpr + 'px'; g0.imageSmoothingEnabled = false;
+    roof(); cx = W >> 1; base = H - clamp(H * .285 | 0, 44, 84) + 17; if (H > W * 1.2) base = Math.max(base, Math.min(lid + 137 | 0, H - 38)); tableY = base - 17; paintBg(); syncPals(); // 공 위에 진열장 두 줄이 들어갈 만큼 내린다
     const n = W * tableY; rays = { a: new Uint8Array(n), img: new ImageData(W, tableY) }; for (let y = 0; y < tableY; y++) for (let x = 0; x < W; x++) rays.a[y * W + x] = (Math.atan2(y - base + 38, x - cx) / Math.PI + 1) * 128;
-    rays.px = new Uint32Array(rays.img.data.buffer); rays.cv = Art.cv(W, tableY); roof();
+    rays.px = new Uint32Array(rays.img.data.buffer); rays.cv = Art.cv(W, tableY);
   }
   // 글자가 체력바 뒤로 숨지 않게, 위쪽 정보가 끝나는 높이를 재 둔다
   const goal = document.querySelector('.goal'); let lid = 34;
-  function roof() { const r = stage.getBoundingClientRect(), q = goal.getBoundingClientRect(); lid = r.width && q.height ? clamp((q.bottom - r.top) * W / r.width + 2, 16, H * .45) : 34; }
+  function roof() { const r = stage.getBoundingClientRect(), q = goal.getBoundingClientRect(), was = lid; lid = r.width && q.height ? clamp((q.bottom - r.top) * W / r.width + 2, 16, H * .45) : 34; if (bg && Math.abs(lid - was) > 2) paintBg(); }
   if (window.ResizeObserver) new ResizeObserver(roof).observe(goal); // 약점 표시나 글꼴이 뒤늦게 떠도 다시 잰다
   let slots = [];
   function paintBg() {
@@ -60,11 +61,14 @@
     // 전등 불빛 (밝기 세 단계)
     b.globalAlpha = .1; for (const [rx, ry] of [[82, 76], [62, 58], [44, 42]]) disc2(b, cx, base - 42, rx, ry, '#fff5c4'); b.globalAlpha = 1;
     // 진열장
-    const wide = W > 250, per = wide ? 3 : 2, rowsN = wide ? 2 : 3, sw = per * 22 + 4, gap = clamp((tableY - 34) / rowsN | 0, 23, 34), top = clamp(tableY - 12 - gap * rowsN, 20, 60), side = wide ? clamp((cx - 62 - sw) / 2 | 0, 2, 60) : 1; slots = [];
+    const plank = (x, y, sw) => { R(x - 1, y, sw + 2, 5, PAL.k); R(x, y, sw, 2, PAL.t); R(x, y + 2, sw, 2, PAL.b); R(x + 4, y + 5, 3, 4, PAL.n); R(x + sw - 7, y + 5, 3, 4, PAL.n); }, over = base - 78 - lid; slots = [];
+    if (H > W * 1.2 && over > 54) { const gap = clamp((over - 4) / 2 | 0, 27, 36), x = cx - 68 | 0; for (const r of [0, 1]) { const y = lid + gap * (r + 1) | 0; plank(x, y, 136); for (let k = 0; k < 6; k++) slots[r * 6 + k] = { x: x + 2 + k * 22 + 11, y }; } } // 세로로 길면 공 위에 길게 두 줄
+    else {
+    const wide = W > 250, per = wide ? 3 : 2, rowsN = wide ? 2 : 3, sw = per * 22 + 4, gap = clamp((tableY - 34) / rowsN | 0, 23, 34), top = clamp(tableY - 12 - gap * rowsN, 20, 60), side = wide ? clamp((cx - 62 - sw) / 2 | 0, 2, 60) : 1;
     for (const s of [0, 1]) for (let r = 0; r < rowsN; r++) {
-      const x = s ? W - side - sw : side, y = top + gap * (r + 1) - 2; R(x - 1, y, sw + 2, 5, PAL.k); R(x, y, sw, 2, PAL.t); R(x, y + 2, sw, 2, PAL.b); R(x + 4, y + 5, 3, 4, PAL.n); R(x + sw - 7, y + 5, 3, 4, PAL.n);
+      const x = s ? W - side - sw : side, y = top + gap * (r + 1) - 2; plank(x, y, sw);
       for (let k = 0; k < per; k++) { const i = (s * rowsN * per) + r * per + k; slots[i] = { x: x + 2 + k * 22 + 11, y }; }
-    }
+    } }
     SQUISH.forEach((q, i) => { const sl = slots[i], sp = Art.sprite('s_' + q.id, S.n[i] ? S.ng[i] ? 'gold' : undefined : M.wall2); if (sl) b.drawImage(sp, sl.x - 10, sl.y - sp.height); });
     b.drawImage(Art.sprite('lamp'), cx - 15, -4);
     // 탁자
@@ -84,6 +88,7 @@
   // ───────── 상태 ─────────
   let ball = null, next = 0, combo = 0, comboT = 0, comboPop = 0, fever = 0, gauge = 0, freeze = 0, shake = 0, kickX = 0, kickY = 0, flash = 0, flashC = '#fff', dim = 0, T = 0, world = 0, spot = null, spotT = 0, zoom = 0, todo = [], homer = 0, hotSaw = 0, carry = 0;
   const parts = [], shards = [], puffs = [], pops = [], swings = [], rings = [], flyers = [], bolts = [], pals = []; let pitch = 0, pitchT = 0, lastTick = 0, lastWord = 0, lastRank = 0, tickCount = 0, rush = 0; // rush는 요즘 몰아친 정도
+  let tree = false, cov = false; // 특성 창이 열렸는지, 그 창이 무대를 덮었는지
   const bx = () => cx + ball.ox, by = () => base - ball.R + ball.oy;
 
   function spawn() {
@@ -152,7 +157,7 @@
   // 번쩍임은 1초에 세 번을 넘지 않게
   let lastFl = -9; const mayFlash = () => !calm && T - lastFl > .35 && ((lastFl = T), true);
   function flashUp(c, a) { if (T === lastFl || mayFlash()) { if (!calm) { flash = a; flashC = c; } } }
-  function startFever() { gauge = 1; fever = X.feverT; Sfx.play('fever', { jit: 0 }); Sfx.fever(true); flashUp(PAL.y, .5); toast(`피버 타임! 피해와 조각이 ${+X.feverX.toFixed(1)}배`); jolt(5); }
+  function startFever() { gauge = 1; fever = X.feverT; Sfx.play('fever', { jit: 0 }); Sfx.fever(!cov); flashUp(PAL.y, .5); toast(`피버 타임! 피해와 조각이 ${+X.feverX.toFixed(1)}배`); jolt(5); }
 
   function finish(x, y) {
     const b = ball, reward = worth(b), id = MATERIALS[b.mat].id, left = b.shatter(), fastGame = b.R < 40 && (b.over || palDps() > b.max * 2), first = !S.n[b.sq]; earn(reward * .5);
@@ -186,7 +191,7 @@
     swings.push(s); if (s.T === 0) strike(s);
   }
   const shotC = () => gem(9) ? pick(['#ff9fbb', '#8ae7f2', '#97e455', '#ffe05c']) : undefined;
-  const muzzle = (p, k = 1) => { const s = (p.x < -8 ? -1 : 1) * k; return { x: bx() + p.x * .5 + s * 58, y: by() + p.y * .4 + 30, s }; };
+  const muzzle = (p, k = 1) => { const s = (p.x < -8 ? -1 : 1) * k; return { x: clamp(bx() + p.x * .5 + s * 58, 26, W - 26), y: by() + p.y * .4 + 30, s }; };
   // 조금 뒤에 이어질 일. 그사이 공이 바뀌면 없던 일이 된다
   const after = (t, f) => todo.push({ t, f, b: ball });
   // 특성 때문에 한 번 더 나가는 같은 무기. t초 뒤에 시작한다
@@ -284,7 +289,7 @@
     // 플라스마 톱: 광선이 공을 꿰뚫는다
     c => { const a0 = rand(-.35, .35); for (let j = 0; j < c.n; j++) { const an = a0 + j * 1.05, dx = Math.cos(an), dy = Math.sin(an), qx = c.p.x * .3, qy = c.p.y * .3; act({ t: -j * .14, l: .36,
       step(a) { if (!a.on && a.t >= .06) { a.on = 1; c.hit(j, qx, qy, { line: { x: dx, y: dy }, sq: 2.4, kx: 0, rate: c.on ? 1 + j * .12 : .6 + j * .1 }); for (const s of [-1, 1]) for (let i = 0; i < 12; i++) parts.push({ x: a.x + dx * 38 * s, y: a.y + dy * 38 * s, vx: dx * s * rand(120, 380) + rand(-60, 60), vy: dy * s * rand(120, 380) + rand(-90, 40), l: rand(.2, .5), c: pick(STARS[7].col), s: i % 3 ? 2 : 1, g: 160 }); } },
-      draw(a) { const w = a.t < .06 ? 2 : 24 * (1 - (a.t - .06) / .3) ** 1.3 + (calm ? 0 : rand(-1, 1)); beam(a.x + qx, a.y + qy, dx, dy, W * .75, w, ['#ef3e9a', '#ff9fd0', '#ffffff']); } }); } },
+      draw(a) { const w = a.t < .06 ? 2 : 24 * (1 - (a.t - .06) / .3) ** 1.3 + (calm ? 0 : rand(-1, 1)); beam(a.x + qx, a.y + qy, dx, dy, Math.max(W, H) * .75, w, ['#ef3e9a', '#ff9fd0', '#ffffff']); } }); } },
     // 블랙홀 모루: 파편까지 빨아들였다가 한꺼번에 터뜨린다
     c => { const T1 = .5; Sfx.play(c.on ? 'anvilS' : 'roar', { jit: 0, g: c.on ? 1 : .8, rate: c.on ? 1 : 1.5 }); act({ l: T1 + .32,
       step(a, dt) { if (a.t < T1) { const k = a.t / T1; for (const q of shards) { const ex = a.x - q.x, ey = a.y - q.y, d = Math.hypot(ex, ey) || 1; q.away = 0; q.b = 0; q.go = .3; q.vx += (ex / d * 2600 * k - q.vx * 3) * dt; q.vy += (ey / d * 2600 * k - 640 - q.vy * 3) * dt; if (d < 10 + 8 * k) q.dead = 1; } const an = rand(0, 6.28), r = rand(50, 84); parts.push({ x: a.x + Math.cos(an) * r, y: a.y + Math.sin(an) * r * .7, vx: -Math.cos(an) * r * 4 - Math.sin(an) * 60, vy: -Math.sin(an) * r * 2.8 + Math.cos(an) * 60, l: .22, c: pick(STARS[8].col), s: 2, g: 0 }); if (c.live()) { c.b.jel = Math.max(c.b.jel, 4 * k); shake = Math.max(shake, 3 * k * S.opt.shake); } }
@@ -320,7 +325,7 @@
     if (id === 'katana') { const a = s.a - Math.PI / 2 * 0, dx = Math.cos(a), dy = Math.sin(a), L = 92; if (t < .2) { const k = clamp(t / .05, 0, 1), f = clamp((t - .07) / .13, 0, 1), th = u => 7 * Math.sin(Math.PI * clamp(u, 0, 1)) * (1 - f); const e = -L + 2 * L * k; bar(x - dx * L, y - dy * L, x + dx * e, y + dy * e, u => th(u) + 2 * (1 - f), G ? '#7f7bff' : '#8ae7f2'); bar(x - dx * L * .94, y - dy * L * .94, x + dx * e * .94, y + dy * e * .94, th, '#fff'); } if (t < .3) { const e = L * clamp(t / .05, 0, 1) * .8 + 6; spr(im, x + dx * e, y + dy * e, a + Math.PI / 2 + .25, ...P0); } return; }
     if (id === 'dynamite') { if (!s.hit) { const fl = clamp(t / .3, 0, 1), sx = x + sd * 92 * (1 - fl), sy = y + 60 * (1 - fl) - Math.sin(fl * Math.PI) * 46; spr(im, sx + (fl === 1 ? rand(-1, 1) : 0), sy, sd * (1 - fl) * 7, ...P0); if (Math.random() < .8) parts.push({ x: sx + 2, y: sy - 15, vx: rand(-50, 50), vy: -rand(10, 80), l: .22, c: pick(['#fff', '#ffe05c', '#ff9c40']), s: 1, g: 100 }); } return; }
     if (id === 'anvil') { const top = by() + ball.R + (s.y - ball.R) * (1 - ball.sq0), yy = s.hit ? top + 5 - Math.abs(Math.sin(Math.min(after, .2) * 15.7)) * 6 : s.low ? y - 34 * (1 - hitK * hitK) : -44 + (y + 44) * hitK * hitK; if (!s.hit && !s.low) { bar(x - 26, yy - 80, x - 26, yy - 46, 2, '#fff'); bar(x + 26, yy - 74, x + 26, yy - 46, 2, '#fff'); bar(x, yy - 96, x, yy - 48, 2, '#fff'); } if (after < .28 || (after * 30 | 0) % 2) spr(im, x + (after > .28 ? sd * (after - .28) * 260 : 0), yy, after > .28 ? sd * (after - .28) * 6 : 0, ...P0); return; }
-    if (id === 'meteor') { if (!s.hit) { const k = hitK * hitK, mx = x + sd * 18 + sd * 130 * (1 - k), my = y - 26 - 220 * (1 - k); const q = s.mini ? .5 : 1; for (let i = 5; i > 0; i--) disc(mx + sd * i * 13 * q, my - i * 20 * q, (27 - i * 3.9) * q + rand(-2, 2) * q, (G ? ['#ffffff', '#ffe9b8', '#ffc06a', '#a06bd0', '#4b3aa0'] : ['#fff5c4', '#ffe05c', '#ff9c40', '#db6a22', '#85183f'])[i - 1]); spr(im, mx, my, G ? sd * (.5 - t * 1.4) : t * 7); parts.push({ x: mx + sd * 24, y: my - 30, vx: sd * rand(20, 90), vy: -rand(20, 110), l: .4, c: pick(['#ffe05c', '#ff9c40', '#ff5060']), s: 2, g: 0 }); } return; }
+    if (id === 'meteor') { if (!s.hit) { const k = hitK * hitK, ax = Math.min(130, W * .48), mx = x + sd * 18 + sd * ax * (1 - k), my = y - 26 - 220 * (1 - k); const q = s.mini ? .5 : 1; for (let i = 5; i > 0; i--) disc(mx + sd * i * ax * .1 * q, my - i * 20 * q, (27 - i * 3.9) * q + rand(-2, 2) * q, (G ? ['#ffffff', '#ffe9b8', '#ffc06a', '#a06bd0', '#4b3aa0'] : ['#fff5c4', '#ffe05c', '#ff9c40', '#db6a22', '#85183f'])[i - 1]); spr(im, mx, my, G ? sd * (.5 - t * 1.4) : t * 7); parts.push({ x: mx + sd * 24, y: my - 30, vx: sd * rand(20, 90), vy: -rand(20, 110), l: .4, c: pick(['#ffe05c', '#ff9c40', '#ff5060']), s: 2, g: 0 }); } return; }
     // 휘두르는 무기: 손잡이를 축으로 돌다가 닿는 순간 머리가 목표에 온다
     const P = (G ? { pyong: XL ? [3, 16, 35, 69, -.95, 1.75] : [2, 8, 18, 35, -.95, 1.75], bat: [3, 21, 13, 79, -.5, 2.2], pan: [17, 26, 27, 79, -.62, 1.9], thunder: [3, 25, 29, 85, -1, 2] } : { pyong: XL ? [2, 15, 32, 66, -.95, 1.75] : [1, 7, 16, 33, -.95, 1.75], bat: [2, 20, 12, 78, -.5, 2.2], pan: [16, 25, 26, 78, -.62, 1.9], thunder: [2, 18, 26, 62, -1, 2] })[id], [ax, ay, hx, hy, th, sw] = P, rx = ax - hx, ry = ay - hy, c = Math.cos(th), sn = Math.sin(th), gx = x - sd * (rx * c - ry * sn), gy = y - (rx * sn + ry * c);
     const back = after > 0 ? Math.min(1, after * 9) : 0, angAt = k => th + sw * (1 - Math.pow(k, 2.3)), a = s.hit ? th + .42 * back : angAt(hitK), ox = s.hit ? back * 7 * sd : 0, oy = s.hit ? -back * 6 : 0;
@@ -330,7 +335,7 @@
   }
 
   // ───────── 말랑이 조수 ─────────
-  function syncPals() { pals.length = 0; let k = 0; SQUISH.forEach((q, i) => { if (!L('h' + i)) return; const sd = k & 1 ? 1 : -1, row = k >> 1; pals.push({ i, sd, hx: sd * (44 + (row % 3) * 19 + (row >= 3 ? 9 : 0)), hy: row >= 3 ? 23 : 9 + (row % 2) * 5, t: rand(0, 1.1), a: 0, hop: rand(0, 6) }); k++; }); const room = cx - 11; for (const p of pals) if (Math.abs(p.hx) > room) p.hx = p.sd * (room - (Math.abs(p.hx) - room) * .6); pals.sort((a, b) => a.hy - b.hy); }
+  function syncPals() { pals.length = 0; let k = 0; SQUISH.forEach((q, i) => { if (!L('h' + i)) return; const sd = k & 1 ? 1 : -1, row = k >> 1; pals.push({ i, sd, hx: sd * (44 + (row % 3) * 19 + (row >= 3 ? 9 : 0)), hy: row >= 3 ? 23 : 9 + (row % 2) * 5, t: rand(0, 1.1), a: 0, hop: rand(0, 6) }); k++; }); if (H - base > 46) pals.forEach((p, k) => { [p.hx, p.hy] = [[60, 9], [44, 21], [64, 25], [28, 31], [50, 39], [12, 37]][k >> 1]; p.hx *= p.sd; }); const room = cx - 11; for (const p of pals) if (Math.abs(p.hx) > room) p.hx = p.sd * (room - (Math.abs(p.hx) - room) * .6); pals.sort((a, b) => a.hy - b.hy); }
   let palSum = 0, palT = 0;
   function stepPals(dt) {
     for (const p of pals) {
@@ -410,12 +415,13 @@
     if (ball && !ball.free) { if (spot) { spot.t += rt; const near = ball.cells.some(q => ball.alive[q.i] && Math.hypot(q.x - spot.x, q.y - spot.y) < 9); if (spot.t > 3.6 || !near) { spot = null; spotT = .4; } } else if ((spotT -= rt) <= 0 && ball.landed) { const al = ball.cells.filter(q => ball.alive[q.i] && Math.hypot(q.x, q.y) < ball.R * .78); if (al.length) { const q = pick(al); spot = { x: q.x, y: q.y, t: 0 }; } } }
     for (const o of bolts) o.t += rt; rm(bolts, o => o.t > o.l); for (const p of pops) { p.t += rt; p.vy += (p.g || 60) * rt; p.x = Math.min(Math.max(p.x + p.vx * rt, p.hw), Math.max(W - p.hw, p.hw)); p.y += p.vy * rt; if (!p.g) p.vy *= 1 - 5 * rt; else if (p.y < p.top) { if (!p.up) { p.up = 1; for (const q of pops) if (q.up && q !== p && Math.abs(q.x - p.x) < q.hw + p.hw) { const o = q.big > p.big ? p : q; o.l = Math.min(o.l, o.t + .03); } } p.y = p.top; p.vy = 0; p.g = 12; } } rm(pops, p => p.t > p.l);
     shake *= Math.exp(-rt * (freeze > 0 ? 3 : 11)); if (shake < .3) shake = 0; kickX *= Math.exp(-rt * 17); kickY *= Math.exp(-rt * 17); flash = Math.max(0, flash - rt * 5); zoom = freeze > 0 ? zoom : Math.max(0, zoom - rt * .9); dim = swings.some(s => s.w === 11 && !s.hit) || acts.some(a => a.dim > a.t && a.t > 0) ? Math.min(1, dim + rt * 3) : Math.max(0, dim - rt * 4);
-    if (comboT > 0 && (comboT -= rt) <= 0) combo = 0; if (fever > 0) { fever -= rt; gauge = Math.max(0, fever / X.feverT); if (fever <= 0) { gauge = 0; Sfx.fever(false); } }
-    draw(rt); TreeView.draw(rt); if (ball) ball.blink(rt); if (freeze > 0) for (const r of rings) r.t += rt * .4; hud(rt); if ((uiT += rt) > .2) { uiT = 0; refresh(); } if ((saveT += rt) > 5) { saveT = 0; save(); }
+    if (!cov && comboT > 0 && (comboT -= rt) <= 0) combo = 0; if (!cov && fever > 0) { fever -= rt; gauge = Math.max(0, fever / X.feverT); if (fever <= 0) { gauge = 0; Sfx.fever(false); } }
+    // 안 보이는 쪽은 그리지 않는다
+    if (!cov) draw(rt); if (tree) TreeView.draw(rt); if (ball) ball.blink(rt); if (freeze > 0) for (const r of rings) r.t += rt * .4; hud(rt); if ((uiT += rt) > .2) { uiT = 0; refresh(); } if ((saveT += rt) > 5) { saveT = 0; save(); }
   }
 
   // ───────── 위쪽 정보 ─────────
-  let shown = 0; const el = {}; for (const i of ['gold', 'hp', 'hplag', 'hpn', 'stname', 'pips', 'weak', 'combo', 'combon', 'combob', 'fever', 'feverbar', 'heat', 'heatn', 'prev', 'nextst', 'dps', 'toast', 'hint', 'bar', 'card', 'cic', 'cname', 'clv', 'cstat', 'cnote', 'cbuy', 'cact', 'ccost', 'ccur', 'find', 'findn', 'fit', 'tall', 'grow', 'snd', 'snd0', 'snd1']) el[i] = $(i);
+  let shown = 0; const el = {}; for (const i of ['gold', 'hp', 'hplag', 'hpn', 'stname', 'pips', 'weak', 'combo', 'combon', 'combob', 'fever', 'feverbar', 'heat', 'heatn', 'prev', 'nextst', 'dps', 'toast', 'hint', 'bar', 'card', 'cic', 'cname', 'clv', 'cstat', 'cnote', 'cbuy', 'cact', 'ccost', 'ccur', 'find', 'findn', 'fit', 'door', 'doorn', 'doort', 'wname', 'grow', 'snd', 'snd0', 'snd1']) el[i] = $(i);
   const txt = (e, t) => { if (e._t !== t) { e._t = t; e.textContent = t; } }, cls = (e, c, on) => { if (e['_' + c] !== on) { e['_' + c] = on; e.classList.toggle(c, on); } }, sty = (e, p, v) => { const k = '_s' + p; if (e[k] !== v) { e[k] = v; e.style.setProperty(p, v); } };
   function hudStage() { const M = MATERIALS[ball.mat]; txt(el.stname, `${S.stage}단계 ${ball.gold ? '황금' : ''} ${ball.boss ? '왕왁뿌볼' : M.name}`.replace(/\s+/g, ' ')); el.pips.innerHTML = Array.from({ length: PER_STAGE }, (_, i) => `<i class="${i < S.ball ? 'on' : i === S.ball ? 'now' : ''}${i === PER_STAGE - 1 ? ' king' : ''}"></i>`).join(''); el.weak.replaceChildren(Art.icon('tag_' + M.weak, 2), Object.assign(document.createElement('span'), { textContent: TAGS[M.weak] + '에 약해요' })); el.prev.disabled = S.stage <= 1; el.nextst.disabled = S.stage >= S.best; }
   function hud(rt) {
@@ -429,9 +435,28 @@
 
   // ───────── 무기 줄 ─────────
   const slotEl = [];
-  function buildBar() { el.bar.replaceChildren(); WEAPONS.forEach((w, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.id = 'slot-' + w.id; slotEl[i] = b; b.onclick = () => { if (own(i)) equip(i); else Sfx.play('deny'); const k = WEAPONS.findIndex((_, j) => !own(j)); TreeView.select('w' + (own(i) || k < 0 ? i : Math.min(i, k)), 1); }; el.bar.append(b); paintSlot(i); }); }
+  function buildBar() { el.bar.replaceChildren(); WEAPONS.forEach((w, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'slot'; b.id = 'slot-' + w.id; slotEl[i] = b; b.onclick = () => { if (own(i)) { equip(i); TreeView.select('w' + i, 1); } else showTree(true, 'w' + Math.min(i, WEAPONS.findIndex((_, j) => !own(j)))); }; el.bar.append(b); paintSlot(i); }); }
   function paintSlot(i) { const b = slotEl[i], w = WEAPONS[i], on = own(i), tag = Art.icon('tag_' + w.tag, 1); tag.classList.add('tg'); const st = X.star[i], pips = document.createElement('span'); pips.className = 'pips'; for (let k = 0; k < st; k++) pips.append(Art.icon('pip', 1)); b.replaceChildren(on ? Art.icon(look(i)[0], 1, look(i)[1]) : Art.icon('i_lock', 2), ...(on ? [tag] : []), ...(st ? [pips] : [])); b.classList.toggle('star', st > 0); b.setAttribute('aria-label', on ? `${st ? STARS[i].name + ' 별 ' + st + '개' : w.name}, ${TAGS[w.tag]}` : `잠긴 무기, 조각 ${fmt(w.cost)}개`); b.title = on ? `${st ? STARS[i].name : w.name} · ${TAGS[w.tag]}` : `조각 ${fmt(w.cost)}`; b.classList.toggle('lock', !on); b.classList.toggle('sel', i === S.cur); b.setAttribute('aria-pressed', i === S.cur); }
-  function equip(i) { if (!own(i)) return; const old = S.cur; S.cur = i; ready = Math.min(ready, T + .05); paintSlot(old); paintSlot(i); if (gem(i)) Sfx.want(WEAPONS[i].id); Sfx.play('whoosh', { g: .7, rate: 1.3 }); Sfx.play('tab'); const b = slotEl[i], p = el.bar; p.scrollTo({ left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); TreeView.touch(); }
+  function equip(i) { if (!own(i)) return; const old = S.cur; S.cur = i; ready = Math.min(ready, T + .05); paintSlot(old); paintSlot(i); if (gem(i)) Sfx.want(WEAPONS[i].id); Sfx.play('whoosh', { g: .7, rate: 1.3 }); Sfx.play('tab'); const b = slotEl[i], p = el.bar; p.scrollTo({ left: b.offsetLeft - p.clientWidth / 2 + b.offsetWidth / 2, behavior: calm ? 'auto' : 'smooth' }); TreeView.touch(); if (!tree) tag(i); }
+  // 무기를 바꾸면 그 칸 위에 이름이 잠깐 뜬다
+  function tag(i) { const b = slotEl[i], p = el.bar, e = el.wname; e.textContent = `${gem(i) ? STARS[i].name : WEAPONS[i].name} · ${TAGS[WEAPONS[i].tag]}`; const mid = b.offsetLeft + b.offsetWidth / 2, x = p.getBoundingClientRect().left - stage.getBoundingClientRect().left + mid - clamp(mid - p.clientWidth / 2, 0, Math.max(0, p.scrollWidth - p.clientWidth)); e.style.left = clamp(x - e.offsetWidth / 2, 6, stage.clientWidth - e.offsetWidth - 6) + 'px'; e.classList.remove('on'); void e.offsetWidth; e.classList.add('on'); }
+
+  // ───────── 특성 창 ─────────
+  // 좁은 화면에서는 무대를 덮고, 넓은 화면에서는 무대 옆에 선다
+  const app = $('app'), beside = matchMedia('(min-width: 820px), (min-width: 600px) and (max-height: 520px)'); let watch = null;
+  function layTree() {
+    const was = cov; cov = tree && !beside.matches; cls(app, 'open', tree); cls(app, 'cover', cov); if (cov === was) return;
+    stage.inert = cov; if (cov) { ids.clear(); aim.down = false; } if (fever > 0) Sfx.fever(!cov);
+    if (watch) { const w = watch; watch = null; w.destroy(); } if (cov && window.CloseWatcher) try { watch = new CloseWatcher(); watch.onclose = () => { watch = null; showTree(false); }; } catch (e) { } // 폰의 뒤로 가기로도 닫힌다
+  }
+  function showTree(on, id) {
+    if (on && id) TreeView.select(id, 1); if (on === tree) return; tree = on; release(); if (beside.matches) S.opt.side = +on; Sfx.play('whoosh', { g: .5, rate: on ? 1.5 : 1.9 });
+    // 고른 열매가 이미 끝난 것이면, 그 가까이에서 지금 찍을 수 있는 열매로 옮겨 준다
+    const s = NODE[TreeView.sel]; if (on && !id && L(s.id) >= s.max) { const a = buyable().sort((a, b) => Math.hypot(a.x - s.x, a.y - s.y) - Math.hypot(b.x - s.x, b.y - s.y))[0]; if (a) TreeView.select(a.id, 1); }
+    layTree(); $('dooric').replaceChildren(Art.icon(on ? 'u_x' : 'u_tree', 2)); txt(el.doort, on ? '닫기' : '특성'); el.door.setAttribute('aria-expanded', on); if (on) { TreeView.size(); refresh(); TreeView.draw(0); }
+  }
+  // 무대가 덮여 있으면 창을 닫고 나서 보여 준다
+  const onStage = f => { if (!cov) return f(); later(() => { if (cov) showTree(false); f(); }, 650); };
 
   // ───────── 특성나무 ─────────
   const costOf = n => Eco.ncost(n, L(n.id)), purse = n => n.heat ? S.heat : S.g; let melting = 0;
@@ -446,7 +471,7 @@
     if (n.kind === 'star') starBought(n, l, first, up);
     else { // 열매 껍질도 왁뿌볼이다
     Sfx.play(first ? 'wax2' : 'wax0', { g: first ? .9 : .6, rate: 1 + Math.min(l, 12) * .03 }); Sfx.play('buy', { jit: 0, rate: 1 + Math.min(l, 10) * .035, g: .9 }); if (first) Sfx.play('pop', { g: .6, rate: 1.15, at: .05 }); if (full && n.max > 1) Sfx.play('unlock', { jit: 0, at: .08 }); buzz(first ? 24 : 10); }
-    if (n.kind === 'weapon') { Sfx.play('unlock', { jit: 0 }); equip(n.w); toast(`${n.name} 장만! 힘이 ${up}`, ...look(n.w)); if (fever <= 0) gauge = 1; if (n.w === 11) later(() => skyOpen(1), 2600); } // 새 무기는 첫 방부터 피버로 시작한다
+    if (n.kind === 'weapon') { onStage(() => { }); Sfx.play('unlock', { jit: 0 }); equip(n.w); toast(`${n.name} 장만! 힘이 ${up}`, ...look(n.w)); if (fever <= 0) gauge = 1; if (n.w === 11) later(() => skyOpen(1), 2600); } // 새 무기는 첫 방부터 피버로 시작한다
     else if (n.kind === 'forge' && (l === FORGE_AT || l === 10)) {
       Sfx.play(l === 10 ? 'unlock' : 'found', { jit: 0 }); paintSlot(n.w); cardOf = ''; TreeView.ring('w' + n.w);
       toast(`${l === 10 ? '황금 ' : ''}${WEAPONS[n.w].name} ${l === 10 ? '완성' : '각성'}! 피해 ×1.5`, ...look(n.w)); if (ball && !ball.free) { jolt(4); flashUp(PAL.y, .35); }
@@ -456,13 +481,13 @@
   // 무기를 초월한 순간
   function starBought(n, l, first, up) {
     const i = n.w, id = WEAPONS[i].id; Sfx.want(id); Sfx.play('ascend', { jit: 0, g: first ? 1 : .75, rate: first ? 1 : 1 + .06 * (l - 1) }); Sfx.duck(.8, .6); buzz([30, 40, 80]); if (first) S.snd[i] = 1;
-    tally[i] = 0; equip(i); paintSlot(i); cardOf = ''; TreeView.ring(n.id); ascend(i); flashUp('#fff5c4', .5); jolt(8); if (fever <= 0) gauge = 1;
+    tally[i] = 0; equip(i); paintSlot(i); cardOf = ''; TreeView.ring(n.id); if (first || !cov) onStage(() => { ascend(i); flashUp('#fff5c4', .5); jolt(8); }); if (fever <= 0) gauge = 1;
     toast(first ? `${n.name} 초월! ${up === '×1' || parseFloat(up.slice(1)) < 1.05 ? '모든 무기도 세졌어요' : '힘이 ' + up}` : `${n.name} 별 ${l}개! 피해 ×${STAR_UP}`, id + 'X');
-    if (first && X.stars === 1) later(() => toast('카드 위 단추로 소리를 바꿀 수 있어요'), 2100), later(() => toast('왼쪽 새싹을 켜면 특성이 저절로 찍혀요', 'u_grow'), 2200);
+    if (first && X.stars === 1) later(() => toast('특성 창에서 무기 소리를 바꿀 수 있어요'), 2100), later(() => toast('특성 창의 새싹을 켜면 저절로 찍혀요', 'u_grow'), 2200);
     if (first && X.star.every(Boolean)) { later(() => { toast('왁뿌볼 자리가 깨어났어요!', 'i_core'); TreeView.select('core', 1); TreeView.ring('core'); Sfx.play('ascend', { jit: 0, rate: 1.12 }); }, 2400); }
   }
   const peek = id => { const K = j => L(j) + (j === id); return [statsOf(K), K]; }, starGain = n => { const [Y, K] = peek(n.id); return dpsOf(n.w, Y, K) / dpsOf(bestW(), X, L); }, times = v => v >= 10 ? fmt(Math.round(v)) : v.toFixed(1).replace(/\.0$/, '');
-  const skyOpen = go => { if (!own(11) || X.stars) return; toast('밤하늘에 별자리가 떴어요. 온기로 무기를 초월해요', 'i_heat'); if (go) TreeView.select('t0', 1); };
+  const skyOpen = go => { if (!own(11) || X.stars) return; toast('나무 꼭대기에 별자리가 떴어요. 온기로 무기를 초월해요', 'i_heat'); if (go) TreeView.select('t0', 1); };
   // 새 무기가 지금 가진 가장 센 무기보다 몇 배인지
   const gainOf = i => dpsOf(i, X, L) / dpsOf(bestW(), X, L), gain = i => '지금보다 ×' + times(gainOf(i));
   let cardOf = '';
@@ -473,7 +498,7 @@
     if (n.kind === 'melt') { const h = heatNow(); note = X.stars ? '무기, 뿌리, 별과 초월한 무기의 단련은 그대로 남아요.' : '나무가 처음부터 다시 자라요. 산 무기와 뿌리는 남아요.'; stat = h ? `지금 녹이면 온기 ${h}개` : `${meltAt()}단계부터 녹일 수 있어요`; act = T < melting ? '한 번 더' : '녹이기'; cost = h ? '온기 ' + h : ''; can = h > 0; off = !h; }
     else if (!open && n.kind === 'core') { const k = X.star.filter(Boolean).length; lvl = `${k} / 12`; stat = k ? `별 ${X.stars}개: 모든 피해 ×${times(Math.pow(STAR_ALL, X.stars))}, 온기 +${Math.round(X.warm * 100 - 100)}%` : ''; note = '열두 무기를 모두 초월하면 열려요.'; off = true; act = '잠김'; }
     else if (!open && n.kind === 'star') { stat = '운석까지 사면 초월할 수 있어요'; off = true; act = '잠김'; cost = fmt(n.cost(0)); }
-    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 특성'; const p = NODE[n.from[0]]; if (n.kind === 'weapon') stat = gain(n.w); note = p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${jong(p.name) ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(n.base); }
+    else if (!open) { name = n.kind === 'weapon' ? n.name : '아직 모르는 열매'; const p = NODE[n.from[0]]; if (n.kind === 'weapon') stat = gain(n.w); note = p.kind === 'melt' ? '한 번 녹이면 열려요.' : `‘${p.name}’${jong(p.name) ? '을' : '를'} 먼저 찍으면 열려요.`; off = true; act = '잠김'; if (n.kind === 'weapon') cost = fmt(costOf(n)); }
     else if (!known) { const q = SQUISH[n.q]; name = '아직 못 만난 말랑이'; note = `${q.mat * PER_MAT + 1}단계 ${MATERIALS[q.mat].name} 속에 있어요. 구출하면 조수로 고용할 수 있어요.`; off = true; act = '잠김'; }
     else {
       const full = l >= n.max; can = !full && costOf(n) <= purse(n); act = full ? '완료' : n.kind === 'star' ? l ? '별 올리기' : '초월' : n.kind === 'weapon' ? '구입' : n.kind === 'pal' ? l ? '훈련' : '고용' : l ? '강화' : '찍기'; cost = full ? '최대' : fmt(costOf(n)); off = full; lvl = n.max > 1 ? n.max >= 1e5 ? `Lv.${l}` : `${l} / ${n.max}` : '';
@@ -488,14 +513,14 @@
   const tools = () => { const w = TreeView.whole; el.fit.replaceChildren(Art.icon(w ? 'u_near' : 'u_fit', 2)); el.fit.setAttribute('aria-label', w ? '가까이 보기' : '나무 전체 보기'); };
   let findAt = 0; const buyable = () => NODES.filter(n => TreeView.ready(n)).sort((a, b) => costOf(a) - costOf(b));
   function refresh() {
-    if (S.opt.grow && X.stars) sprout(); el.grow.hidden = !X.stars; card(); const c = buyable().length; txt(el.findn, String(c)); cls(el.find, 'hot', c > 0); txt(el.dps, palDps() > 0 ? `말랑이 초당 ${fmt(palDps(), 1)}` : ''); el.heat.hidden = !S.heatAll; txt(el.heatn, fmt(S.heat));
-    const spent = Object.keys(S.t).length > 1, h = S.broke === 0 && !spent ? '톡톡 때려서 껍질을 깨 보세요' : !spent && S.g >= NODE.d0.base ? '아래 나무에서 반짝이는 열매를 찍어 보세요' : own(11) && !X.stars ? S.heat >= STAR_COST[0] ? '밤하늘 별자리에서 무기를 초월해 보세요' : S.heat + heatNow() >= STAR_COST[0] ? '나무를 녹이면 무기를 초월할 온기가 모여요' : '' : ''; txt(el.hint, h); cls(el.hint, 'on', !!h && !toastOn);
+    if (S.opt.grow && X.stars) sprout(); el.grow.hidden = !X.stars; if (tree) card(); const c = buyable().length, k = WEAPONS.findIndex((_, i) => !own(i)); txt(el.findn, String(c)); cls(el.find, 'hot', c > 0); txt(el.doorn, String(c)); cls(el.door, 'hot', c > 0); cls(el.door, 'new', !tree && c > 0 && Object.keys(S.t).length < 4); slotEl.forEach((b, i) => cls(b, 'can', i === k && TreeView.ready(NODE['w' + i]))); txt(el.dps, palDps() > 0 ? `말랑이 초당 ${fmt(palDps(), 1)}` : ''); el.heat.hidden = !S.heatAll; txt(el.heatn, fmt(S.heat));
+    const spent = Object.keys(S.t).length > 1, h = S.broke === 0 && !spent ? '톡톡 때려서 껍질을 깨 보세요' : !spent && S.g >= costOf(NODE.d0) ? tree ? '나무에서 반짝이는 열매를 찍어 보세요' : '특성 단추를 눌러 힘을 키워 보세요' : own(11) && !X.stars ? S.heat >= STAR_COST[0] ? `${tree ? '' : '특성 창 '}별자리에서 무기를 초월해 보세요` : S.heat + heatNow() >= STAR_COST[0] ? `${tree ? '' : '특성 창에서 '}나무를 녹이면 초월할 온기가 모여요` : '' : ''; txt(el.hint, h); cls(el.hint, 'on', !!h && !toastOn);
   }
   // 저절로 자라기: 조각으로 찍는 특성을 싼 것부터 조용히 찍는다. 무기와 온기는 건드리지 않는다
   function sprout() { let pal = false; const forged = []; for (let k = 0; k < 5; k++) { const n = buyable().find(q => !q.heat && q.kind !== 'weapon'); if (!n) break; const first = spend(n); if (n.kind === 'pal' && first) pal = true; if (n.kind === 'forge' && L(n.id) === 10) forged.push(n.w); } if (pal) syncPals(); for (const i of forged) { paintSlot(i); cardOf = ''; } }
   // 녹이기는 시작 단계에서 열 단계는 올라온 뒤에. 지름길 바로 앞에서 온기만 거듭 받아 가지 못하게 한다
   const meltAt = () => Math.max(MELT_AT, X.head + 10), heatNow = () => S.best >= meltAt() ? Math.floor(Eco.heat(S.best) * X.warm) : 0;
-  function melt() { const h = heatNow(), keepN = {}; if (h <= 0) return; S.heat += h; S.heatAll += h; S.melts++; for (const n of NODES) if (L(n.id) && (['weapon', 'root', 'star', 'core'].includes(n.kind) || n.w !== undefined && gem(n.w))) keepN[n.id] = L(n.id); S.t = keepN; tune(); S.g = X.seed; S.stage = S.best = X.head; S.ball = 0; S.auto = true; combo = 0; gauge = 0; fever = Math.min(fever, .01); calmDown(); Sfx.play('melt', { jit: 0 }); flashUp('#ff9c40', .9); jolt(9); syncPals(); ball = null; spawn(); WEAPONS.forEach((_, i) => paintSlot(i)); TreeView.clear(); const sky = NODES.filter(n => n.kind === 'star' && own(11) && L(n.id) < n.max).sort((a, b) => costOf(a) - costOf(b))[0]; TreeView.select(sky ? sky.id : 'hot', 1); refresh(); save(); cloud(true); toast(`온기 ${h}개를 얻었어요. ${sky ? '별자리에' : '뿌리에'} 써 보세요`, 'i_heat'); }
+  function melt() { const h = heatNow(), keepN = {}; if (h <= 0) return; S.heat += h; S.heatAll += h; S.melts++; for (const n of NODES) if (L(n.id) && (['weapon', 'root', 'star', 'core'].includes(n.kind) || n.w !== undefined && gem(n.w))) keepN[n.id] = L(n.id); S.t = keepN; tune(); S.g = X.seed; S.stage = S.best = X.head; S.ball = 0; S.auto = true; combo = 0; gauge = 0; if (fever > 0) { fever = 0; Sfx.fever(false); } calmDown(); Sfx.play('melt', { jit: 0 }); flashUp('#ff9c40', .9); jolt(9); syncPals(); ball = null; spawn(); WEAPONS.forEach((_, i) => paintSlot(i)); TreeView.clear(); const sky = NODES.filter(n => n.kind === 'star' && own(11) && L(n.id) < n.max).sort((a, b) => costOf(a) - costOf(b))[0]; TreeView.select(sky ? sky.id : 'hot', 1); refresh(); save(); cloud(true); toast(`온기 ${h}개를 얻었어요. ${sky ? '별자리에' : '뿌리에'} 써 보세요`, 'i_heat'); }
   const calmDown = () => { shards.length = swings.length = todo.length = acts.length = 0; carry = homer = halt = 0; tally.fill(0); };
 
   // ───────── 조작 ─────────
@@ -505,7 +530,7 @@
   stage.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') aim.hover = true; if (aim.hover || ids.has(e.pointerId)) pos(e); });
   const up = e => { ids.delete(e.pointerId); if (!ids.size) aim.down = false; }; for (const n of ['pointerup', 'pointercancel']) stage.addEventListener(n, up); addEventListener('blur', () => { ids.clear(); aim.down = false; }); stage.addEventListener('pointerleave', e => { if (!ids.has(e.pointerId)) aim.hover = false; }); stage.addEventListener('contextmenu', e => e.preventDefault());
   for (const n of ['pointerdown', 'pointerup', 'touchend']) addEventListener(n, () => Sfx.init(), true); // 터치는 손을 뗄 때라야 소리를 허락하는 브라우저가 있다
-  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,dialog') || e.ctrlKey || e.metaKey || e.altKey) return; const i = '1234567890-='.indexOf(e.key); if (i >= 0 && e.key.length === 1) { Sfx.init(); if (own(i)) equip(i); } else if (e.code === 'Space' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); Sfx.init(); if (!e.repeat && ball) { if (!aim.hover) { const s = spot || { x: rand(-20, 20), y: rand(-22, 14) }; aim.x = bx() + s.x; aim.y = by() + s.y; } aim.down = true; ids.add('k'); attack(true); } } });
+  addEventListener('keydown', e => { if (e.target.closest && e.target.closest('input,textarea,dialog') || e.ctrlKey || e.metaKey || e.altKey) return; if (e.key === 'Escape' && tree) { showTree(false); return; } const i = '1234567890-='.indexOf(e.key); if (i >= 0 && e.key.length === 1) { Sfx.init(); if (own(i)) equip(i); } else if (e.code === 'Space' && !(e.target.closest && e.target.closest('button'))) { e.preventDefault(); Sfx.init(); if (!e.repeat && ball && !cov) { if (!aim.hover) { const s = spot || { x: rand(-20, 20), y: rand(-22, 14) }; aim.x = bx() + s.x; aim.y = by() + s.y; } aim.down = true; ids.add('k'); attack(true); } } });
   addEventListener('keyup', e => { if (e.code === 'Space') up({ pointerId: 'k' }); });
   // 마우스로 누른 단추에 초점이 남아 있으면 스페이스가 때리기 대신 그 단추를 또 누르므로 초점을 푼다
   let byMouse = false; addEventListener('click', e => { byMouse = e.detail > 0; }, true); addEventListener('click', () => { const f = document.activeElement; if (byMouse && f && f.tagName === 'BUTTON' && !f.closest('dialog')) f.blur(); });
@@ -514,7 +539,7 @@
   el.cbuy.addEventListener('pointerdown', e => { if (e.button) return; Sfx.init(); press(); const n = NODE[TreeView.sel]; if (['weapon', 'melt', 'star'].includes(n.kind)) return; const go = () => { holdB = setTimeout(() => { if (buy(n.id, true)) go(); }, 85); }; release(); holdB = setTimeout(go, 330); });
   for (const n of ['pointerup', 'pointercancel', 'pointerleave']) el.cbuy.addEventListener(n, release); addEventListener('blur', release); el.cbuy.addEventListener('click', e => { if (e.detail === 0) press(); }); el.cbuy.addEventListener('contextmenu', e => e.preventDefault());
   el.find.onclick = () => { const a = buyable(); if (!a.length) { Sfx.play('deny'); toast('조각을 더 모으면 찍을 수 있어요'); return; } const i = a.findIndex(n => n.id === TreeView.sel); TreeView.select(a[i < 0 ? 0 : (i + 1) % a.length].id, 2); };
-  el.fit.onclick = () => { TreeView.toggle(); Sfx.play('tab'); tools(); }; el.tall.onclick = () => { const on = $('app').classList.toggle('tall'); el.tall.setAttribute('aria-pressed', on); Sfx.play('tab'); };
+  el.fit.onclick = () => { TreeView.toggle(); Sfx.play('tab'); tools(); }; el.door.onclick = () => showTree(!tree);
   el.growic = $('growic'); el.growic.append(Art.icon('u_grow', 2)); const growUI = () => el.grow.setAttribute('aria-pressed', !!S.opt.grow); el.grow.onclick = () => { S.opt.grow = S.opt.grow ? 0 : 1; growUI(); Sfx.play('tab'); toast(S.opt.grow ? '이제 특성이 저절로 찍혀요' : '저절로 자라기를 멈췄어요', 'u_grow'); refresh(); save(); };
   // 소리 고르기: 누르면 그 소리로 한 번 들려준다
   function preview(i) { const id = WEAPONS[i].id, p = (n, at, o) => Sfx.play(nm(i, n), { at, jit: 0, ...o }), many = (n, k, gap, up) => { for (let j = 0; j < k; j++) p(n, j * gap, { v: tone(i) ? up * j : undefined, rate: 1 + (tone(i) ? 0 : j * .01) }); }; ({ finger: () => many(id, 5, .11, 1), paw: () => many(id, 2, .09, 1), saw: () => { p('rev', 0, { g: .7 }); many(id, 8, .07, 1); }, bbgun: () => many(id, 8, .06, 1), katana: () => { p(id, 0); p('cut', .15); }, dynamite: () => { p('fuse', 0, { g: .7 }); p(id, .4); }, anvil: () => { p('fall', 0, { g: .8 }); p(id, .17); }, thunder: () => { p('zap', 0, { g: .8 }); p(id, .14); }, meteor: () => { p('roar', 0); p(id, .55); } }[id] || (() => p(id, 0)))(); }
@@ -550,11 +575,13 @@
 
   // ───────── 개점 ─────────
   if (document.fonts) document.fonts.ready.then(() => resize());
-  for (const [id, n, s] of [['gicon', 'i_shard', 2], ['hicon', 'i_heat', 2], ['gearic', 'i_gear', 2], ['findic', 'u_find', 2], ['tallic', 'u_tall', 2]]) $(id).append(Art.icon(n, s));
+  for (const [id, n, s] of [['gicon', 'i_shard', 2], ['hicon', 'i_heat', 2], ['gearic', 'i_gear', 2], ['findic', 'u_find', 2]]) $(id).append(Art.icon(n, s)); $('dooric').append(Art.icon('u_tree', 2));
   const logo = Art.word('왁뿌볼', '#fff', PAL.y, PAL.k); logo.className = 'px'; logo.style.width = logo.width * 2 + 'px'; $('logo').prepend(logo);
   load(); tune(); const h = window.claude && claude.hot; if (h && h.data && h.data.v && rank(h.data) >= rank(S)) adopt(h.data); if (h && h.snapshot) h.snapshot(() => { save(); return S; }); if (h && h.ready) h.ready(d => { if (d && d.v && rank(d) > rank(S) && adopt(d)) restart(); });
-  shown = S.g; new ResizeObserver(() => resize()).observe(stage); resize(); applyOpt(); buildBar(); spawn(); resize(); TreeView.init($('tree'), api); tools(); syncPals(); refresh(); offline(); bake(); told(); equipQuiet(); requestAnimationFrame(frame); link();
+  shown = S.g; new ResizeObserver(() => resize()).observe(stage); resize(); applyOpt(); buildBar(); spawn(); resize(); TreeView.init($('tree'), api); tools(); syncPals(); refresh(); offline(); bake(); told(); equipQuiet(); if (beside.matches && S.opt.side) showTree(true); addEventListener('resize', layTree); requestAnimationFrame(frame); link();
+  // 앱의 뒤로 가기: 열린 창이 있으면 그것부터 닫는다
+  window.wakBack = () => { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (cov) showTree(false); else return 0; return 1; };
   function equipQuiet() { const b = slotEl[S.cur]; el.bar.scrollLeft = b.offsetLeft - el.bar.clientWidth / 2; }
   document.addEventListener('visibilitychange', () => { if (document.hidden) { save(); cloud(true); Sfx.sleep(true); } else { last = performance.now(); Sfx.sleep(false); offline(); S.at = Date.now(); } }); addEventListener('pagehide', save);
-  if (location.hash === '#test') window.__game = { get S() { return S; }, set S(v) { adopt(v); restart(); }, get X() { return X; }, buy, TreeView, L, get ball() { return ball; }, aim, attack, equip, WEAPONS, cast, acts, tally, get halt() { return halt; }, ascend, melt, get snd() { return S.snd; }, get st() { return { acts: acts.length, shards: shards.length, parts: parts.length, combo, gauge, fever, T, world, W, H, sc, lid }; }, fever: startFever, hop: n => { S.stage = S.best = n; S.ball = 0; spawn(); } };
+  if (location.hash === '#test') window.__game = { get S() { return S; }, set S(v) { adopt(v); restart(); }, get X() { return X; }, buy, TreeView, L, get ball() { return ball; }, aim, attack, equip, WEAPONS, cast, acts, tally, get halt() { return halt; }, ascend, melt, get snd() { return S.snd; }, showTree, get cov() { return cov; }, get st() { return { acts: acts.length, shards: shards.length, parts: parts.length, combo, gauge, fever, T, world, W, H, sc, lid }; }, fever: startFever, hop: n => { S.stage = S.best = n; S.ball = 0; spawn(); } };
 }

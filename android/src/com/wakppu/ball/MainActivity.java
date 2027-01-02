@@ -77,9 +77,9 @@ public class MainActivity extends Activity {
   @Override protected void onPause() { web.onPause(); super.onPause(); }
   @Override protected void onDestroy() { web.destroy(); super.onDestroy(); }
 
-  // 뒤로 가기: 열린 창을 닫고, 없으면 게임을 켜 둔 채 홈으로
+  // 뒤로 가기: 설정이나 특성 창이 열려 있으면 닫고, 없으면 게임을 켜 둔 채 홈으로
   @Override public void onBackPressed() {
-    web.evaluateJavascript("(function(){var d=document.querySelector('dialog[open]');if(d){d.close();return 1}return 0})()", new ValueCallback<String>() {
+    web.evaluateJavascript("window.wakBack ? wakBack() : 0", new ValueCallback<String>() {
       @Override public void onReceiveValue(String v) { if (!"1".equals(v)) moveTaskToBack(true); }
     });
   }

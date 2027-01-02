@@ -4,7 +4,7 @@
 * { box-sizing: border-box; min-width: 0; }
 html, body { height: 100%; }
 body { margin: 0; background: var(--teal); color: var(--ink); font: 15px/1.45 Gal, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none; }
-button { font: inherit; color: inherit; cursor: pointer; border: 0; padding: 0; background: none; }
+button { font: inherit; color: inherit; cursor: pointer; border: 0; padding: 0; background: none; touch-action: manipulation; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 #shop :focus-visible, dialog :focus-visible { outline-color: var(--ink); }
@@ -12,13 +12,15 @@ button:disabled { cursor: default; }
 .px, #view { image-rendering: pixelated; image-rendering: crisp-edges; image-rendering: pixelated; display: block; }
 b, strong, h1, h2 { font-family: GalB, Gal, sans-serif; font-weight: 400; }
 
-#app { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto minmax(0, 41%) / minmax(0, 1fr); }
+/* 무대가 화면을 다 쓰고, 특성 창은 단추를 눌렀을 때만 열린다 */
+#app { height: 100%; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); overflow: hidden; overflow: clip; }
+#stage, .top, #toast, #shop { grid-area: 1 / 1; }
 #stage { position: relative; overflow: hidden; touch-action: none; cursor: none; background: var(--ink); }
 #stage button { cursor: pointer; }
 #view { position: absolute; left: 0; top: 0; }
 
 /* 화면 위 정보 */
-.top { position: absolute; inset: 8px 10px auto; display: flex; align-items: flex-start; gap: 10px; pointer-events: none; }
+.top { z-index: 3; align-self: start; display: flex; align-items: flex-start; gap: 10px; height: 60px; padding: 8px 10px 0; pointer-events: none; }
 .top button { pointer-events: auto; }
 .purse { display: flex; flex-direction: column; gap: 2px; color: #fff; text-shadow: 2px 0 var(--ink), -2px 0 var(--ink), 0 2px var(--ink), 0 -2px var(--ink), 2px 2px var(--ink), -2px 2px var(--ink), 2px -2px var(--ink), -2px -2px var(--ink); }
 .purse div { display: flex; align-items: center; gap: 6px; }
@@ -54,51 +56,71 @@ b, strong, h1, h2 { font-family: GalB, Gal, sans-serif; font-weight: 400; }
 #fever i { position: absolute; inset: 3px auto 3px 0; background: #ffb52e; }
 #fever span { position: relative; display: block; text-align: center; font: 13px/16px GalB, Gal, sans-serif; text-shadow: 1px 0 var(--ink), -1px 0 var(--ink), 0 1px var(--ink), 0 -1px var(--ink); }
 #fever.hot i { background: #ff5060; }
-#toast { position: absolute; left: 50%; bottom: 24px; transform: translate(-50%, 0); display: flex; align-items: center; gap: 10px; background: var(--butter); padding: 9px 14px; box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px #2a183066; opacity: 0; pointer-events: none; width: max-content; max-width: 88%; }
+#toast { z-index: 4; justify-self: center; align-self: end; margin-bottom: 24px; display: flex; align-items: center; gap: 10px; background: var(--butter); padding: 9px 14px; box-shadow: 0 0 0 3px var(--ink), 0 6px 0 3px #2a183066; opacity: 0; pointer-events: none; width: max-content; max-width: 88%; }
 #toast.on { animation: toast 1.85s steps(14) both; }
-@keyframes toast { 0% { opacity: 0; transform: translate(-50%, 60%); } 9%, 82% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, 60%); } }
+@keyframes toast { 0% { opacity: 0; transform: translateY(60%); } 9%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(60%); } }
 #hint { position: absolute; left: 12px; right: 12px; bottom: 22px; width: fit-content; max-width: 350px; margin: 0 auto; background: #fff; padding: 4px 12px; box-shadow: 0 0 0 3px var(--ink); text-align: center; pointer-events: none; opacity: 0; }
 #hint.on { opacity: 1; }
+#wname { position: absolute; left: 0; bottom: 21px; padding: 3px 10px; background: var(--ink); color: #fff; font-size: 14px; white-space: nowrap; opacity: 0; pointer-events: none; }
+#hint.on + #wname { bottom: 62px; }
+#wname.on { animation: tag 1.3s steps(13) both; }
+@keyframes tag { 0% { opacity: 0; transform: translateY(8px); } 8%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 
 /* 무기 줄 */
-#bar { display: flex; gap: 7px; overflow-x: auto; padding: 9px 10px; background: var(--ink); scrollbar-width: none; }
+/* 1픽셀 겹쳐 둔다. 소수 배율 폰에서 무대와의 사이에 실금이 비치기 때문 */
+#dock { grid-area: 2 / 1; display: flex; background: var(--ink); position: relative; z-index: 1; margin-top: -1px; padding-top: 1px; }
+#bar { position: relative; flex: 1; display: flex; gap: 7px; overflow-x: auto; touch-action: pan-x; padding: 9px 10px; scrollbar-width: none; }
 #bar::-webkit-scrollbar { display: none; }
 .slot { position: relative; flex: none; width: 54px; height: 54px; display: grid; place-items: center; background: #2c6f70; box-shadow: inset 0 -4px 0 #1e5455, inset 0 3px 0 #4b9290; overflow: hidden; --cd: 0; }
 .slot.sel { background: var(--butter); box-shadow: inset 0 -4px 0 #e5a92f, inset 0 3px 0 #fff3c4, 0 0 0 3px #fff; }
 .slot.lock { background: #4b2c4c; box-shadow: inset 0 -4px 0 #38203a; }
 .slot.lock .px { opacity: .75; }
+.slot.lock.can { background: var(--pink); box-shadow: inset 0 -4px 0 #9c1440, inset 0 3px 0 #f2608c; }
+.slot.lock.can .px { opacity: 1; animation: hop 1s steps(4) infinite; }
+@keyframes hop { 50% { transform: translateY(-5px); } }
 .slot::after { content: ''; position: absolute; inset: auto 0 0; height: calc(var(--cd) * 100%); background: #2a183088; }
 .tg { position: absolute; right: 3px; top: 4px; }
 .slot.star { background: #33298a; box-shadow: inset 0 -4px 0 #241c66, inset 0 3px 0 #5f4fd0; }
 .slot.star.sel { background: #8f86ee; box-shadow: inset 0 -4px 0 #5f4fd0, inset 0 3px 0 #c9c3ff, 0 0 0 3px #fff; }
 .pips { position: absolute; left: 4px; bottom: 6px; display: flex; gap: 1px; }
 
+/* 특성 창을 여닫는 단추. 엄지가 닿는 오른쪽 아래에 둔다 */
+#door { position: relative; flex: none; width: 70px; height: 54px; margin: 9px 10px 9px 8px; display: grid; place-content: center; justify-items: center; background: #ffe9a6; box-shadow: inset 0 -4px 0 #e6c573, inset 0 3px 0 #fffbe6; }
+#door span + span { font-size: 15px; line-height: 15px; margin-top: 2px; }
+#door:active { transform: translateY(2px); }
+#doorn, #find b { display: none; position: absolute; right: -5px; top: -5px; min-width: 20px; padding: 0 4px; background: var(--pink); color: #fff; font-size: 13px; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--ink); }
+#door.hot #doorn, #find.hot b { display: block; }
+#door.new #dooric { animation: hop .4s steps(4) 3; }
+.open #door { background: #2c6f70; color: #fff; box-shadow: inset 0 -4px 0 #1e5455, inset 0 3px 0 #4b9290; }
+.open #doorn { display: none !important; }
+
 /* 특성나무 */
-#shop { position: relative; display: flex; flex-direction: column; background: #ffe9a6; overflow: hidden; }
+#shop { z-index: 2; margin-top: 60px; display: none; position: relative; flex-direction: column; background: #ffe9a6; overflow: hidden; }
+.open #shop { display: flex; }
+.cover #shop { animation: rise .17s steps(5); }
+.cover .top { background: var(--ink); pointer-events: auto; }
+.cover #toast { align-self: start; margin: 74px 0 0; }
+@keyframes rise { from { transform: translateY(35%); } }
 #tree { flex: 1; width: 100%; min-height: 0; display: block; image-rendering: pixelated; touch-action: none; cursor: grab; }
 #tree:active { cursor: grabbing; }
 #tree:focus-visible { outline-offset: -3px; }
-.tools { position: absolute; right: 8px; top: 8px; display: grid; gap: 7px; }
+/* 엄지가 닿게 카드 바로 위에 모아 둔다 */
+.tools { position: absolute; right: 8px; bottom: 107px; display: grid; gap: 9px; }
 .tools button { position: relative; width: 44px; height: 44px; display: grid; place-items: center; background: #2c6f70; box-shadow: inset 0 -4px 0 #1e5455, inset 0 3px 0 #4b9290, 0 0 0 3px var(--ink); }
 .tools button:active { transform: translateY(2px); }
-#grow { position: absolute; left: 8px; top: 8px; width: 44px; height: 44px; display: grid; place-items: center; background: #2c6f70; box-shadow: inset 0 -4px 0 #1e5455, inset 0 3px 0 #4b9290, 0 0 0 3px var(--ink); }
-#grow:active { transform: translateY(2px); }
-#grow[aria-pressed=true] { background: #97e455; box-shadow: inset 0 -4px 0 #55b84e, inset 0 3px 0 #d3f99a, 0 0 0 3px var(--ink); }
-#snd { position: absolute; left: 8px; bottom: 105px; display: flex; align-items: center; height: 44px; background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--ink); font-size: 13px; }
+.tools #grow[aria-pressed=true] { background: #97e455; box-shadow: inset 0 -4px 0 #55b84e, inset 0 3px 0 #d3f99a, 0 0 0 3px var(--ink); }
+#snd { position: absolute; left: 8px; bottom: 107px; display: flex; align-items: center; height: 44px; background: var(--ink); color: #fff; box-shadow: 0 0 0 3px var(--ink); font-size: 13px; }
 #snd span { padding: 0 9px 0 7px; }
 #snd button { height: 44px; padding: 0 12px; background: #33298a; color: #cfc9ff; box-shadow: inset 0 -4px 0 #241c66; font: 14px/1 GalB, Gal, sans-serif; }
 #snd button + button { margin-left: 3px; }
 #snd button[aria-pressed=true] { background: var(--butter); color: var(--ink); box-shadow: inset 0 -4px 0 #e5a92f, inset 0 3px 0 #fff3c4; }
-#find b { display: none; position: absolute; right: -5px; top: -5px; min-width: 20px; padding: 0 4px; background: var(--pink); color: #fff; font-size: 13px; line-height: 20px; text-align: center; box-shadow: 0 0 0 2px var(--ink); }
-#find.hot b { display: block; }
-#tall[aria-pressed=true] { background: var(--butter); box-shadow: inset 0 -4px 0 #e5a92f, 0 0 0 3px var(--ink); }
 #card { display: grid; grid-template-columns: 56px minmax(0, 1fr) 94px; gap: 10px; align-items: center; height: 96px; flex: none; padding: 8px 10px; background: var(--card); box-shadow: 0 -4px 0 var(--ink), inset 0 4px 0 #fff; }
 .ic { width: 56px; height: 62px; display: grid; place-items: center; background: #7fcabb; box-shadow: inset 0 -4px 0 #5aa99b; overflow: hidden; }
 .dark .ic { background: #cbb07a; box-shadow: none; }
 .tx b { font-size: 16px; line-height: 1.25; margin-right: 8px; } .tx em { font-style: normal; font-size: 13px; color: var(--pink); white-space: nowrap; }
 .tx p { margin: 2px 0 0; font-size: 13px; line-height: 1.3; color: var(--soft); text-wrap: pretty; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .tx small { display: block; font-size: 13px; line-height: 1.3; }
-.buy { height: 62px; touch-action: manipulation; display: grid; place-content: center; justify-items: center; gap: 1px; background: #e6c573; color: #5d4138; box-shadow: inset 0 -4px 0 #cda552; font-size: 14px; line-height: 1.2; }
+.buy { height: 62px; display: grid; place-content: center; justify-items: center; gap: 1px; background: #e6c573; color: #5d4138; box-shadow: inset 0 -4px 0 #cda552; font-size: 14px; line-height: 1.2; }
 .buy .ct { display: flex; align-items: center; gap: 5px; } .buy strong { font-size: 15px; }
 .buy.can { background: var(--pink); color: #fff; box-shadow: inset 0 -4px 0 #9c1440, inset 0 3px 0 #f2608c; }
 .buy:disabled { background: #d8c08c; color: #6b5540; box-shadow: none; }
@@ -123,17 +145,20 @@ dialog textarea { width: 100%; height: 58px; font: 16px/1.3 monospace; border: 3
 #logo { display: none; }
 
 @media (min-width: 820px) {
-  #app { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(350px, 36vw, 480px); }
-  #tall { display: none; }
-  #logo { display: flex; align-items: center; gap: 14px; margin: 0; grid-area: 1 / 2; background: var(--ink); color: #fff; padding: 12px 16px 10px; font: 15px/1.35 Gal, sans-serif; }
-  #stage { grid-area: 1 / 1 / 3 / 2; } #bar { grid-area: 3 / 1; justify-content: safe center; } #shop { grid-area: 2 / 2 / 4 / 3; }
-  #combo { right: 22px; bottom: 36px; } #combo strong { font-size: 48px; }
-  #gold { font-size: 36px; } .goal { top: 60px; }
+  .top { height: auto; } #combo { right: 22px; bottom: 36px; } #combo strong { font-size: 48px; } #gold { font-size: 36px; }
+  #bar { justify-content: safe center; }
+  #app.open { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) clamp(350px, 36vw, 480px); }
+  .open #stage, .open .top, .open #toast { grid-area: 1 / 1 / 3 / 2; } .open #dock { grid-area: 3 / 1; } .open #shop { grid-area: 2 / 2 / 4 / 3; margin: 0; }
+  #logo { align-items: center; gap: 14px; margin: 0; background: var(--ink); color: #fff; padding: 12px 16px 10px; font: 15px/1.35 Gal, sans-serif; } .open #logo { display: flex; grid-area: 1 / 2; justify-self: stretch; }
 }
-@media (max-width: 819px) and (min-height: 760px) { #app { grid-template-rows: minmax(0, 1fr) auto minmax(0, 46%); } }
-@media (max-width: 819px) { #app.tall { grid-template-rows: minmax(0, 1fr) auto minmax(0, 66%); } .tall #pips, .tall #weak, .tall #dps { display: none; } .tall .goal .name button { display: none; } .tall .goal { top: 12px; left: auto; right: 52px; transform: none; width: 52%; } }
+@media (min-width: 820px) and (max-width: 1000px) { .open #gold { font-size: 24px; } }
+@media (min-width: 1180px) { #logo { display: flex; grid-area: 2 / 1; justify-self: start; z-index: 2; } #app:not(.open) #dock { padding-left: 290px; } }
+/* 세로로 긴 화면: 콤보를 탁자 위로 올리고 크게 보인다 */
+@media (max-width: 819px) and (min-height: 521px) { .goal { width: min(360px, 74%); } #combo { bottom: 74px; } #combo strong { font-size: 40px; } }
 /* 낮은 화면에서는 약점을 체력바 안에 그림으로만 보여 준다 */
 @media (max-width: 819px) and (max-height: 700px) { #weak { position: absolute; left: 9px; bottom: 2px; margin: 0; padding: 0; background: none; font-size: 0; } }
 @media (max-width: 380px) { #card { grid-template-columns: 48px minmax(0, 1fr) 80px; gap: 8px; } .ic { width: 48px; } .pick { grid-template-columns: 74px 1fr 1fr; gap: 6px; } .pick button { font-size: 13px; padding: 4px 0; } }
-@media (max-height: 520px) and (min-width: 600px) { #app { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 320px; } #logo { display: none; } #stage { grid-area: 1 / 1; } #bar { grid-area: 2 / 1; padding: 5px 8px; } #shop { grid-area: 1 / 2 / 3 / 3; } .goal { top: 8px; left: 54%; width: 46%; } #gold { font-size: 24px; } #dps, #tall, #card .ic { display: none; } #card { grid-template-columns: minmax(0, 1fr) 86px; } .slot { width: 46px; height: 46px; } }
-@media (prefers-reduced-motion: reduce) { #toast.on { animation-timing-function: step-end; } .buy.yes, .buy.no { animation: none; } #gold.bump, #combo.pop { transform: none; } }
+/* 아주 좁은 화면: 설명이 세 줄까지 가므로 카드를 그만큼 높인다 */
+@media (max-width: 350px) { #card { height: 120px; } .tx p { -webkit-line-clamp: 3; } .tools, #snd { bottom: 131px; } }
+@media (max-height: 520px) and (min-width: 600px) { #app.open { grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) 320px; } #app #logo { display: none; } #app #dock { grid-area: 2 / 1; padding: 0; } .open #stage, .open .top, .open #toast { grid-area: 1 / 1; } .open #shop { grid-area: 1 / 2 / 3 / 3; margin: 0; } .goal { top: 8px; width: 46%; } .open .goal { left: 54%; } .tools { bottom: auto; top: 8px; } #gold { font-size: 24px; } #dps, #card .ic { display: none; } #card { grid-template-columns: minmax(0, 1fr) 86px; } #bar { padding: 5px 8px; } .slot, #door { height: 46px; } .slot { width: 46px; } #door { margin: 5px 8px; } }
+@media (prefers-reduced-motion: reduce) { #toast.on, #wname.on { animation-timing-function: step-end; } .slot .px, #dooric, .cover #shop { animation: none !important; } .buy.yes, .buy.no { animation: none; } #gold.bump, #combo.pop { transform: none; } }

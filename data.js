@@ -155,7 +155,8 @@ const Eco = {
   hp: (s, boss) => 13 * Math.pow(2.1, s - 1) * Math.pow(1 + .47 * (s - 1), 1.62) * (boss ? 3.5 : 1),
   reward: (s, boss) => 5.8 * Math.pow(1.55, s - 1) * (boss ? 4 : 1),
   matOf: s => Math.floor((s - 1) / PER_MAT) % MATERIALS.length,
-  ncost: (n, l) => n.cost ? n.cost(l) : n.base * Math.pow(n.grow, l),
+  // 값은 화면에 보이는 자리에서 올린다. 가진 조각은 내려서 보이므로, 두 숫자가 같으면 꼭 살 수 있다
+  ncost: (n, l) => { const c = n.cost ? n.cost(l) : n.base * Math.pow(n.grow, l), p = c < 1e4 ? 1 : Math.pow(10, Math.floor(Math.log10(c)) - 2); return Math.ceil(c / p - 1e-9) * p; },
   // 말랑이 한 마리가 가장 센 무기의 기본 힘에서 빌리는 몫. l 레벨, n 구출한 횟수
   share: (l, n) => l ? .05 * (1 + .2 * (l - 1)) * (1 + .005 * Math.min(n, 100)) : 0,
   heat: best => best < MELT_AT ? 0 : Math.floor(Math.pow((best - 24) / 3, 1.55))
